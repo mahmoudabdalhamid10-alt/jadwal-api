@@ -25,6 +25,14 @@ def test_reads_a_plain_invoice():
     assert invoice.unread_fields == []
 
 
+def test_vendor_merged_with_the_header_word():
+    assert parse_invoice("NILE TEXTILES INVOICE\nTotal 10.00").vendor == "NILE TEXTILES"
+
+
+def test_header_line_alone_is_not_a_vendor():
+    assert parse_invoice("TAX INVOICE\nDelta Supplies\nTotal 10.00").vendor == "Delta Supplies"
+
+
 def test_day_first_date():
     assert parse_invoice("Date: 04/11/2026").date == "2026-11-04"
     assert parse_invoice("Date: 2026-11-04").date == "2026-11-04"

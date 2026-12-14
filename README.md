@@ -4,8 +4,8 @@ Invoice photo in, JSON out.
 
 I keep typing invoices into spreadsheets by hand, so I wrote this: it reads the picture with Tesseract, then pulls the fields out with plain rules. No model, no training data. Every number in the answer comes from a line on the page.
 
-Live: https://mahmoudabdalhamid10-jadwal-api.hf.space
-API docs: https://mahmoudabdalhamid10-jadwal-api.hf.space/docs
+Live: https://jadwal-api.onrender.com
+API docs: https://jadwal-api.onrender.com/docs
 
 ## What it does
 
@@ -53,9 +53,9 @@ Import both files from `postman/`:
 - `jadwal.postman_collection.json` has three requests: health, extract an image, extract from text.
 - `jadwal.postman_environment.json` has `baseUrl`, set to `http://127.0.0.1:8000`.
 
-Point `baseUrl` at the live URL to hit the deployed copy. The image request attaches `samples/invoice_nile_textiles.png`, so pick that file if Postman asks.
+Point `baseUrl` at `https://jadwal-api.onrender.com` to hit the deployed copy. The image request attaches `samples/invoice_nile_textiles.png`, so pick that file if Postman asks.
 
-Public copy of the collection: https://www.postman.com/POSTMAN_LINK
+Public copy of the collection: https://www.postman.com/mahmoud-sindbad-5575646/jadwal/collection/u48ok6c/jadwal
 
 ## How it is put together
 
@@ -79,7 +79,7 @@ The rules, in the order they run:
 
     pytest
 
-17 tests. The rules are tested on text. One test pushes a real sample image through Tesseract and checks the result.
+19 tests. The rules are tested on text. One test pushes a real sample image through Tesseract and checks the result.
 
 ## Docker
 
@@ -103,8 +103,8 @@ The container listens on `PORT` when the host sets one, and on 7860 otherwise.
 
 لو حقل مش موجود في الصفحة بيرجع `null` واسمه بيتكتب في `unread_fields`. مفيش تخمين ومفيش جمع أو طرح بدل القراءة.
 
-لينك الشغل: https://mahmoudabdalhamid10-jadwal-api.hf.space
-صفحة الـ API: https://mahmoudabdalhamid10-jadwal-api.hf.space/docs
+لينك الشغل: https://jadwal-api.onrender.com
+صفحة الـ API: https://jadwal-api.onrender.com/docs
 
 ### التشغيل
 

@@ -93,13 +93,19 @@ def _vendor(lines: list[str]) -> str | None:
             continue
         if ":" in line:
             continue
-        if any(word in low for word in NOT_A_VENDOR):
-            continue
         if any(word in low for word in DATE_LABELS + SUBTOTAL_LABELS + TAX_LABELS + TOTAL_LABELS):
             continue
         if len(_amounts(line)) >= 3:
             continue
-        return line.strip()
+        # two columns sometimes land on one line, as in "NILE TEXTILES INVOICE"
+        name = line
+        for word in NOT_A_VENDOR:
+            name = re.sub(rf"\s*{re.escape(word)}\s*$", "", name, flags=re.IGNORECASE)
+        if any(word in name.lower() for word in NOT_A_VENDOR):
+            continue
+        name = " ".join(name.split()).strip(" .,-|")
+        if re.search(r"[A-Za-z\u0600-\u06FF]{2,}", name):
+            return name
     return None
 
 
