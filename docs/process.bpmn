@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.omg.org/spec/BPMN/20100524/MODEL BPMN20.xsd" id="Definitions_JadwalInvoice" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Jadwal" exporterVersion="1.0">
+  <bpmn:collaboration id="Collaboration_Jadwal">
+    <bpmn:participant id="Participant_Jadwal" processRef="Process_Jadwal" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Jadwal" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Jadwal">
+      <bpmn:lane id="Lane_Customer" name="Customer">
+        <bpmn:flowNodeRef>StartEvent_Invoice</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SendPhoto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Result</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Service" name="Jadwal service">
+        <bpmn:flowNodeRef>Task_CheckUpload</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ReadText</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ExtractFields</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_FieldsFound</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_FullResult</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_FlagGaps</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ResultReady</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ReturnJson</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Invoice" name="Invoice in hand">
+      <bpmn:outgoing>Flow_01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Task_SendPhoto" name="Sends the photo">
+      <bpmn:incoming>Flow_01</bpmn:incoming>
+      <bpmn:outgoing>Flow_02</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_CheckUpload" name="Checks the upload">
+      <bpmn:incoming>Flow_02</bpmn:incoming>
+      <bpmn:outgoing>Flow_03</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_ReadText" name="Reads the text (OCR)">
+      <bpmn:incoming>Flow_03</bpmn:incoming>
+      <bpmn:outgoing>Flow_04</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_ExtractFields" name="Extracts the fields">
+      <bpmn:incoming>Flow_04</bpmn:incoming>
+      <bpmn:outgoing>Flow_05</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_FieldsFound" name="Required fields found?">
+      <bpmn:incoming>Flow_05</bpmn:incoming>
+      <bpmn:outgoing>Flow_06</bpmn:outgoing>
+      <bpmn:outgoing>Flow_07</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Task_FullResult" name="Builds the full result">
+      <bpmn:incoming>Flow_06</bpmn:incoming>
+      <bpmn:outgoing>Flow_08</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Task_FlagGaps" name="Flags the missing fields">
+      <bpmn:incoming>Flow_07</bpmn:incoming>
+      <bpmn:outgoing>Flow_09</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_ResultReady">
+      <bpmn:incoming>Flow_08</bpmn:incoming>
+      <bpmn:incoming>Flow_09</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Task_ReturnJson" name="Returns the JSON">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="EndEvent_Result" name="Customer has the result">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_01" sourceRef="StartEvent_Invoice" targetRef="Task_SendPhoto" />
+    <bpmn:sequenceFlow id="Flow_02" sourceRef="Task_SendPhoto" targetRef="Task_CheckUpload" />
+    <bpmn:sequenceFlow id="Flow_03" sourceRef="Task_CheckUpload" targetRef="Task_ReadText" />
+    <bpmn:sequenceFlow id="Flow_04" sourceRef="Task_ReadText" targetRef="Task_ExtractFields" />
+    <bpmn:sequenceFlow id="Flow_05" sourceRef="Task_ExtractFields" targetRef="Gateway_FieldsFound" />
+    <bpmn:sequenceFlow id="Flow_06" sourceRef="Gateway_FieldsFound" targetRef="Task_FullResult" name="Complete" />
+    <bpmn:sequenceFlow id="Flow_07" sourceRef="Gateway_FieldsFound" targetRef="Task_FlagGaps" name="Incomplete" />
+    <bpmn:sequenceFlow id="Flow_08" sourceRef="Task_FullResult" targetRef="Gateway_ResultReady" />
+    <bpmn:sequenceFlow id="Flow_09" sourceRef="Task_FlagGaps" targetRef="Gateway_ResultReady" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Gateway_ResultReady" targetRef="Task_ReturnJson" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Task_ReturnJson" targetRef="EndEvent_Result" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Jadwal">
+    <bpmndi:BPMNPlane id="BPMNPlane_Jadwal" bpmnElement="Collaboration_Jadwal">
+      <bpmndi:BPMNShape id="Participant_Jadwal_di" bpmnElement="Participant_Jadwal" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1800" height="480" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Customer_di" bpmnElement="Lane_Customer" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1770" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Service_di" bpmnElement="Lane_Service" isHorizontal="true">
+        <dc:Bounds x="190" y="230" width="1770" height="330" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Invoice_di" bpmnElement="StartEvent_Invoice">
+        <dc:Bounds x="232" y="137" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="182" y="106" width="124" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SendPhoto_di" bpmnElement="Task_SendPhoto">
+        <dc:Bounds x="310" y="115" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CheckUpload_di" bpmnElement="Task_CheckUpload">
+        <dc:Bounds x="560" y="275" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ReadText_di" bpmnElement="Task_ReadText">
+        <dc:Bounds x="770" y="275" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ExtractFields_di" bpmnElement="Task_ExtractFields">
+        <dc:Bounds x="980" y="275" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_FieldsFound_di" bpmnElement="Gateway_FieldsFound" isMarkerVisible="true">
+        <dc:Bounds x="1190" y="295" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1120" y="238" width="180" height="30" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_FullResult_di" bpmnElement="Task_FullResult">
+        <dc:Bounds x="1320" y="275" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_FlagGaps_di" bpmnElement="Task_FlagGaps">
+        <dc:Bounds x="1320" y="440" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ResultReady_di" bpmnElement="Gateway_ResultReady" isMarkerVisible="true">
+        <dc:Bounds x="1540" y="295" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ReturnJson_di" bpmnElement="Task_ReturnJson">
+        <dc:Bounds x="1640" y="275" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Result_di" bpmnElement="EndEvent_Result">
+        <dc:Bounds x="1832" y="137" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1748" y="106" width="204" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_01_di" bpmnElement="Flow_01">
+        <di:waypoint x="268" y="155" />
+        <di:waypoint x="310" y="155" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_02_di" bpmnElement="Flow_02">
+        <di:waypoint x="470" y="155" />
+        <di:waypoint x="515" y="155" />
+        <di:waypoint x="515" y="315" />
+        <di:waypoint x="560" y="315" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_03_di" bpmnElement="Flow_03">
+        <di:waypoint x="720" y="315" />
+        <di:waypoint x="770" y="315" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_04_di" bpmnElement="Flow_04">
+        <di:waypoint x="930" y="315" />
+        <di:waypoint x="980" y="315" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_05_di" bpmnElement="Flow_05">
+        <di:waypoint x="1140" y="315" />
+        <di:waypoint x="1190" y="315" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_06_di" bpmnElement="Flow_06">
+        <di:waypoint x="1230" y="315" />
+        <di:waypoint x="1320" y="315" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1240" y="287" width="72" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_07_di" bpmnElement="Flow_07">
+        <di:waypoint x="1210" y="335" />
+        <di:waypoint x="1210" y="480" />
+        <di:waypoint x="1320" y="480" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1222" y="450" width="82" height="16" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_08_di" bpmnElement="Flow_08">
+        <di:waypoint x="1480" y="315" />
+        <di:waypoint x="1540" y="315" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_09_di" bpmnElement="Flow_09">
+        <di:waypoint x="1480" y="480" />
+        <di:waypoint x="1560" y="480" />
+        <di:waypoint x="1560" y="335" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1580" y="315" />
+        <di:waypoint x="1640" y="315" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1800" y="315" />
+        <di:waypoint x="1815" y="315" />
+        <di:waypoint x="1815" y="155" />
+        <di:waypoint x="1832" y="155" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

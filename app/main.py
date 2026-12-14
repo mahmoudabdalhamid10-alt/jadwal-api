@@ -1,9 +1,14 @@
 """The endpoints."""
 
+from pathlib import Path
+
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 
 from . import ocr, parse
 from .models import Invoice, TextIn
+
+PAGE = Path(__file__).resolve().parent / "static" / "index.html"
 
 app = FastAPI(
     title="Jadwal",
@@ -14,7 +19,8 @@ app = FastAPI(
 
 @app.get("/", include_in_schema=False)
 def index():
-    return {"name": "Jadwal", "docs": "/docs", "health": "/health"}
+    """The page a person uses: pick a photo, read the fields."""
+    return FileResponse(PAGE, media_type="text/html")
 
 
 @app.get("/health", tags=["health"])

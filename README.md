@@ -7,11 +7,25 @@ I keep typing invoices into spreadsheets by hand, so I wrote this: it reads the 
 Live: https://jadwal-api.onrender.com
 API docs: https://jadwal-api.onrender.com/docs
 
+Open the live link, pick a photo of an invoice, press the button, and the fields come back on the page. The same reading is available as JSON from `POST /extract`.
+
 ## What it does
 
 `POST /extract` with one invoice image returns the vendor, the date, the currency, the subtotal, the tax, the total and the line items.
 
 If a field is not on the page it comes back as `null` and its name is listed in `unread_fields`. Nothing is guessed, and nothing is filled in from arithmetic.
+
+## Diagrams
+
+![System architecture](docs/architecture.png)
+
+One request comes in on the left. The image goes to the OCR step, the text goes to the rules, and the fields come back as JSON. Everything inside the dashed box is the one Docker container that runs on Render.
+
+![Process](docs/process.png)
+
+The same flow as a business process. The customer sends a photo, the service reads it and extracts the fields, and when a required field is missing the answer still comes back with the nulls and a list of what was missing.
+
+`docs/process.bpmn` is the same diagram as BPMN 2.0 XML, so it opens in any BPMN editor (bpmn-js, Camunda, Signavio) if you want to change it.
 
 ## Run it locally
 
@@ -79,7 +93,7 @@ The rules, in the order they run:
 
     pytest
 
-19 tests. The rules are tested on text. One test pushes a real sample image through Tesseract and checks the result.
+20 tests. The rules are tested on text, one test checks the page at `/` comes back as HTML, and one pushes a real sample image through Tesseract and checks the result.
 
 ## Docker
 

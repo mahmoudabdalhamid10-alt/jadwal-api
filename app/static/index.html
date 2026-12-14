@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>جدول — صورة فاتورة إلى بيانات</title>
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 32px 16px 56px;
+    background: #f4f6f9;
+    color: #1f2430;
+    font-family: Calibri, "Segoe UI", Tahoma, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  main {
+    max-width: 720px;
+    margin: 0 auto;
+    background: #ffffff;
+    border: 1px solid #d8dee9;
+    border-radius: 6px;
+    padding: 28px 28px 32px;
+  }
+
+  h1 {
+    margin: 0 0 4px;
+    font-size: 26px;
+    font-weight: 700;
+    color: #2F5496;
+  }
+
+  .lead {
+    margin: 0 0 22px;
+    color: #4a5262;
+  }
+
+  .drop {
+    border: 1px dashed #b9c3d4;
+    border-radius: 6px;
+    padding: 22px 16px;
+    text-align: center;
+    background: #fbfcfe;
+  }
+
+  .drop.over {
+    border-color: #2F5496;
+    background: #f1f5fc;
+  }
+
+  .drop p { margin: 8px 0 0; }
+
+  .hint { color: #6b7385; font-size: 14px; }
+
+  .pick {
+    font: inherit;
+    padding: 8px 18px;
+    border: 1px solid #2F5496;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #2F5496;
+    cursor: pointer;
+  }
+
+  .pick:hover { background: #f1f5fc; }
+
+  .picked {
+    font-size: 14px;
+    color: #1f2430;
+    word-break: break-all;
+  }
+
+  .preview {
+    display: block;
+    max-width: 100%;
+    max-height: 220px;
+    margin: 14px auto 0;
+    border: 1px solid #d8dee9;
+    border-radius: 4px;
+  }
+
+  .primary {
+    display: block;
+    width: 100%;
+    margin-top: 18px;
+    font: inherit;
+    font-weight: 700;
+    padding: 11px 18px;
+    border: 1px solid #2F5496;
+    border-radius: 4px;
+    background: #2F5496;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .primary:disabled {
+    border-color: #c3cad8;
+    background: #c3cad8;
+    cursor: default;
+  }
+
+  .primary:not(:disabled):hover { background: #27447a; }
+
+  .status {
+    margin-top: 18px;
+    border: 1px solid #d8dee9;
+    border-radius: 4px;
+    padding: 12px 14px;
+    font-size: 15px;
+  }
+
+  .status.working { border-color: #2F5496; color: #1f2430; }
+
+  .status.error { border-color: #b4453a; color: #8c3229; }
+
+  .bar {
+    height: 3px;
+    margin-top: 10px;
+    background: #e3e8f0;
+    overflow: hidden;
+  }
+
+  .bar span {
+    display: block;
+    height: 3px;
+    width: 40%;
+    background: #2F5496;
+    animation: slide 1.4s linear infinite;
+  }
+
+  @keyframes slide {
+    from { margin-right: 0; }
+    to { margin-right: 100%; }
+  }
+
+  h2 {
+    font-size: 18px;
+    margin: 28px 0 10px;
+    color: #2F5496;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+  }
+
+  th, td {
+    border: 1px solid #d8dee9;
+    padding: 7px 10px;
+    text-align: right;
+    vertical-align: top;
+  }
+
+  th {
+    background: #f1f5fc;
+    font-weight: 700;
+    color: #1f2430;
+  }
+
+  td.num, th.num { text-align: left; font-variant-numeric: tabular-nums; }
+
+  .field-name {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    color: #6b7385;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .missing {
+    margin: 12px 0 0;
+    border: 1px solid #d8dee9;
+    border-radius: 4px;
+    padding: 10px 14px;
+    font-size: 15px;
+    background: #fbfcfe;
+  }
+
+  .missing code, .raw {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13px;
+  }
+
+  .none { color: #6b7385; }
+
+  details {
+    margin-top: 24px;
+    border: 1px solid #d8dee9;
+    border-radius: 4px;
+    padding: 10px 14px;
+    background: #fbfcfe;
+  }
+
+  summary {
+    cursor: pointer;
+    font-size: 15px;
+    color: #2F5496;
+  }
+
+  .raw {
+    margin: 12px 0 0;
+    max-height: 260px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #3a4152;
+  }
+
+  footer {
+    max-width: 720px;
+    margin: 18px auto 0;
+    font-size: 13px;
+    color: #6b7385;
+    text-align: center;
+  }
+
+  footer a { color: #2F5496; }
+</style>
+</head>
+<body>
+
+<main>
+  <h1>جدول</h1>
+  <p class="lead">
+    ارفع صورة فاتورة أو إيصال، واضغط «اقرأ الفاتورة». بيطلع لك التاريخ والمورد والإجمالي
+    والبنود في جدول صغير، وبعدها تنقلهم على إكسل أو أي حاجة تحبها.
+  </p>
+
+  <form id="form" novalidate>
+    <div class="drop" id="drop">
+      <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+      <button type="button" class="pick" id="pick">اختر صورة</button>
+      <p class="hint">أو اسحب الصورة وارميها هنا</p>
+      <p class="picked" id="picked">لسه ما اخترتش صورة.</p>
+      <img class="preview" id="preview" alt="" hidden>
+    </div>
+
+    <button type="submit" class="primary" id="send" disabled>اقرأ الفاتورة</button>
+  </form>
+
+  <div class="status" id="status" hidden></div>
+
+  <section id="result" hidden>
+    <h2>الحقول</h2>
+    <table>
+      <tbody id="fields"></tbody>
+    </table>
+
+    <p class="missing" id="missing" hidden></p>
+
+    <h2>البنود</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>الوصف<span class="field-name">description</span></th>
+          <th class="num">الكمية<span class="field-name">quantity</span></th>
+          <th class="num">سعر الوحدة<span class="field-name">unit_price</span></th>
+          <th class="num">المبلغ<span class="field-name">amount</span></th>
+        </tr>
+      </thead>
+      <tbody id="items"></tbody>
+    </table>
+
+    <details>
+      <summary>النص اللي اتقرأ من الصورة (raw OCR)</summary>
+      <pre class="raw" id="raw"></pre>
+    </details>
+  </section>
+</main>
+
+<footer>
+  القراءة أوتوماتيك، وممكن يفوتها رقم. لو حقل رجع فاضي بنقولك عليه بدل ما نطلعه صفر.
+  <a href="/docs">واجهة الـ API</a>
+</footer>
+
+<script>
+(function () {
+  var form = document.getElementById("form");
+  var input = document.getElementById("file");
+  var pick = document.getElementById("pick");
+  var drop = document.getElementById("drop");
+  var picked = document.getElementById("picked");
+  var preview = document.getElementById("preview");
+  var send = document.getElementById("send");
+  var status = document.getElementById("status");
+  var result = document.getElementById("result");
+  var fields = document.getElementById("fields");
+  var items = document.getElementById("items");
+  var missing = document.getElementById("missing");
+  var raw = document.getElementById("raw");
+
+  var FIELDS = [
+    ["vendor", "المورد", "vendor"],
+    ["date", "التاريخ", "date"],
+    ["currency", "العملة", "currency"],
+    ["subtotal", "المجموع قبل الضريبة", "subtotal"],
+    ["tax", "الضريبة", "tax"],
+    ["total", "الإجمالي", "total"]
+  ];
+
+  var LABELS = {
+    vendor: "المورد (vendor)",
+    date: "التاريخ (date)",
+    currency: "العملة (currency)",
+    subtotal: "المجموع قبل الضريبة (subtotal)",
+    tax: "الضريبة (tax)",
+    total: "الإجمالي (total)",
+    line_items: "البنود (line_items)"
+  };
+
+  var current = null;
+  var working = false;
+
+  function say(text, kind) {
+    if (!text) {
+      status.hidden = true;
+      status.className = "status";
+      status.textContent = "";
+      return;
+    }
+    status.hidden = false;
+    status.className = "status " + (kind || "");
+    status.textContent = text;
+    if (kind === "working") {
+      var bar = document.createElement("div");
+      bar.className = "bar";
+      bar.appendChild(document.createElement("span"));
+      status.appendChild(bar);
+    }
+  }
+
+  function setFile(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) {
+      current = null;
+      send.disabled = true;
+      picked.textContent = "الملف ده مش صورة. جرّب صورة بصيغة JPG أو PNG أو WEBP.";
+      preview.hidden = true;
+      return;
+    }
+    current = file;
+    picked.textContent = file.name + " (" + Math.round(file.size / 1024) + " كيلوبايت)";
+    preview.src = URL.createObjectURL(file);
+    preview.hidden = false;
+    send.disabled = false;
+    say("");
+    result.hidden = true;
+  }
+
+  pick.addEventListener("click", function () { input.click(); });
+
+  input.addEventListener("change", function () {
+    setFile(input.files && input.files[0]);
+  });
+
+  ["dragenter", "dragover"].forEach(function (name) {
+    drop.addEventListener(name, function (event) {
+      event.preventDefault();
+      drop.classList.add("over");
+    });
+  });
+
+  ["dragleave", "dragend"].forEach(function (name) {
+    drop.addEventListener(name, function () { drop.classList.remove("over"); });
+  });
+
+  drop.addEventListener("drop", function (event) {
+    event.preventDefault();
+    drop.classList.remove("over");
+    var files = event.dataTransfer && event.dataTransfer.files;
+    if (files && files.length) setFile(files[0]);
+  });
+
+  function number(value) {
+    if (value === null || value === undefined) return null;
+    return Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  }
+
+  function show(body) {
+    fields.innerHTML = "";
+    FIELDS.forEach(function (row) {
+      var tr = document.createElement("tr");
+      var label = document.createElement("th");
+      label.textContent = row[1];
+      var name = document.createElement("span");
+      name.className = "field-name";
+      name.textContent = row[2];
+      label.appendChild(name);
+
+      var value = document.createElement("td");
+      value.className = "num";
+      var raw_value = body[row[0]];
+      if (raw_value === null || raw_value === undefined || raw_value === "") {
+        value.textContent = "مش موجود على الصفحة";
+        value.className = "num none";
+      } else {
+        value.textContent = row[0] === "subtotal" || row[0] === "tax" || row[0] === "total"
+          ? number(raw_value)
+          : raw_value;
+      }
+
+      tr.appendChild(label);
+      tr.appendChild(value);
+      fields.appendChild(tr);
+    });
+
+    items.innerHTML = "";
+    var list = body.line_items || [];
+    if (!list.length) {
+      var tr = document.createElement("tr");
+      var td = document.createElement("td");
+      td.colSpan = 4;
+      td.className = "none";
+      td.textContent = "مفيش بنود اتقرأت من الصورة.";
+      tr.appendChild(td);
+      items.appendChild(tr);
+    } else {
+      list.forEach(function (item) {
+        var tr = document.createElement("tr");
+        [item.description || "", number(item.quantity), number(item.unit_price), number(item.amount)]
+          .forEach(function (cell, index) {
+            var td = document.createElement("td");
+            if (index > 0) td.className = "num";
+            td.textContent = cell === null ? "—" : cell;
+            tr.appendChild(td);
+          });
+        items.appendChild(tr);
+      });
+    }
+
+    var unread = body.unread_fields || [];
+    if (unread.length) {
+      var names = unread.map(function (key) { return LABELS[key] || key; });
+      missing.hidden = false;
+      missing.textContent = "الحقول دي رجعت فاضية: " + names.join("، ") +
+        ". يعنى القواعد ما لقتهاش على الصفحة، ومحطّيناش رقم من عندنا.";
+    } else {
+      missing.hidden = true;
+      missing.textContent = "";
+    }
+
+    raw.textContent = body.ocr_text || "";
+    result.hidden = false;
+  }
+
+  function explain(response) {
+    if (response.status === 400) {
+      return "الخدمة مش عارفة تفتح الصورة دي. جرّب صورة JPG أو PNG أو WEBP، ولو الملف تقيل ابعته تاني بعد ما تصغّره.";
+    }
+    if (response.status === 422) {
+      return "مفيش نص ظاهر في الصورة. جرّب تصوّر الورقة تاني في نور أحسن، وخليها تملأ الكادر.";
+    }
+    if (response.status === 413) {
+      return "الصورة كبيرة أوي على الخدمة. صغّرها شوية وارفعها تاني.";
+    }
+    if (response.status >= 500) {
+      return "الخدمة وقعت وهي بتقرأ الصورة. استنى شوية وجرّب تاني، ولو كررت نفس الحكاية ابعت لنا الصورة على الواتساب.";
+    }
+    return "الطلب ما رجعش نتيجة. جرّب تاني، ولو نفس الحكاية حصلت ابعت لنا الصورة.";
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (!current || working) return;
+
+    working = true;
+    send.disabled = true;
+    send.textContent = "بيقرا…";
+    result.hidden = true;
+    say("بنرفع الصورة وبنقراها. الخدمة مجانية وبتنام لما محدش بيستخدمها، فأول طلب في اليوم ممكن ياخد لحد دقيقة. سيب الصفحة مفتوحة.", "working");
+
+    var data = new FormData();
+    data.append("file", current, current.name);
+
+    fetch("/extract", { method: "POST", body: data })
+      .then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (body) {
+          if (!response.ok) {
+            var text = explain(response);
+            var detail = body && typeof body.detail === "string" ? body.detail : "";
+            throw new Error(detail ? text + " (" + detail + ")" : text);
+          }
+          return body;
+        });
+      })
+      .then(function (body) {
+        say("");
+        show(body);
+      })
+      .catch(function (error) {
+        var text = error && error.message ? error.message : "";
+        if (!text || error instanceof TypeError) {
+          text = "مش قادرين نوصل للخدمة. اتأكد إن النت شغال، وجرّب تاني بعد شوية.";
+        }
+        say(text, "error");
+      })
+      .then(function () {
+        working = false;
+        send.disabled = false;
+        send.textContent = "اقرأ الفاتورة";
+      });
+  });
+})();
+</script>
+</body>
+</html>

@@ -10,6 +10,13 @@ SAMPLES = Path(__file__).resolve().parent.parent / "samples"
 client = TestClient(app)
 
 
+def test_root_is_the_page():
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "جدول" in response.text
+
+
 def test_health():
     response = client.get("/health")
     assert response.status_code == 200
