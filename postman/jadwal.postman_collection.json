@@ -1,0 +1,70 @@
+{
+  "info": {
+    "_postman_id": "a71e0c33-2d5b-4c88-9f6d-3b2a8e5d1c47",
+    "name": "Jadwal",
+    "description": "Invoice image in, JSON out. Set baseUrl in the environment, local or live.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "extract image",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "samples/invoice_nile_textiles.png"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/extract",
+          "host": ["{{baseUrl}}"],
+          "path": ["extract"]
+        }
+      }
+    },
+    {
+      "name": "extract text",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Samir Trading Co.\\nInvoice date: 18 Nov 2026\\n1 Steel bolts M8 500 0.40 200.00\\nSub total USD 200.00\\nSales tax 5% 10.00\\nAmount due USD 210.00\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/extract/text",
+          "host": ["{{baseUrl}}"],
+          "path": ["extract", "text"]
+        }
+      }
+    }
+  ]
+}
