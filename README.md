@@ -86,7 +86,7 @@ The rules, in the order they run:
     docker build -t jadwal .
     docker run -p 7860:7860 jadwal
 
-The container listens on 7860 because that is the port Hugging Face Spaces forwards.
+The container listens on `PORT` when the host sets one, and on 7860 otherwise.
 
 ## Known limits
 
