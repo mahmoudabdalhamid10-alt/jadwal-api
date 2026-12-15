@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>جدول — صورة فاتورة إلى بيانات</title>
+<meta name="theme-color" content="#2F5496">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 32px 16px 56px;
+    background: #f4f6f9;
+    color: #1f2430;
+    font-family: Calibri, "Segoe UI", Tahoma, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  main {
+    max-width: 720px;
+    margin: 0 auto;
+    background: #ffffff;
+    border: 1px solid #d8dee9;
+    border-radius: 6px;
+    padding: 28px 28px 32px;
+  }
+
+  h1 {
+    margin: 0 0 4px;
+    font-size: 26px;
+    font-weight: 700;
+    color: #2F5496;
+  }
+
+  .lead {
+    margin: 0 0 22px;
+    color: #4a5262;
+  }
+
+  .drop {
+    border: 1px dashed #b9c3d4;
+    border-radius: 6px;
+    padding: 22px 16px;
+    text-align: center;
+    background: #fbfcfe;
+  }
+
+  .drop.over {
+    border-color: #2F5496;
+    background: #f1f5fc;
+  }
+
+  .drop p { margin: 8px 0 0; }
+
+  .hint { color: #6b7385; font-size: 14px; }
+
+  .pick {
+    font: inherit;
+    padding: 8px 18px;
+    border: 1px solid #2F5496;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #2F5496;
+    cursor: pointer;
+  }
+
+  .pick:hover { background: #f1f5fc; }
+
+  .picked {
+    font-size: 14px;
+    color: #1f2430;
+    word-break: break-all;
+  }
+
+  .preview {
+    display: block;
+    max-width: 100%;
+    max-height: 220px;
+    margin: 14px auto 0;
+    border: 1px solid #d8dee9;
+    border-radius: 4px;
+  }
+
+  .primary {
+    display: block;
+    width: 100%;
+    margin-top: 18px;
+    font: inherit;
+    font-weight: 700;
+    padding: 11px 18px;
+    border: 1px solid #2F5496;
+    border-radius: 4px;
+    background: #2F5496;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .primary:disabled {
+    border-color: #c3cad8;
+    background: #c3cad8;
+    cursor: default;
+  }
+
+  .primary:not(:disabled):hover { background: #27447a; }
+
+  .status {
+    margin-top: 18px;
+    border: 1px solid #d8dee9;
+    border-radius: 4px;
+    padding: 12px 14px;
+    font-size: 15px;
+  }
+
+  .status.working { border-color: #2F5496; color: #1f2430; }
+
+  .status.error { border-color: #b4453a; color: #8c3229; }
+
+  .bar {
+    height: 3px;
+    margin-top: 10px;
+    background: #e3e8f0;
+    overflow: hidden;
+  }
+
+  .bar span {
+    display: block;
+    height: 3px;
+    width: 40%;
+    background: #2F5496;
+    animation: slide 1.4s linear infinite;
+  }
+
+  @keyframes slide {
+    from { margin-right: 0; }
+    to { margin-right: 100%; }
+  }
+
+  h2 {
+    font-size: 18px;
+    margin: 28px 0 10px;
+    color: #2F5496;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+  }
+
+  th, td {
+    border: 1px solid #d8dee9;
+    padding: 7px 10px;
+    text-align: right;
+    vertical-align: top;
+  }
+
+  th {
+    background: #f1f5fc;
+    font-weight: 700;
+    color: #1f2430;
+  }
+
+  td.num, th.num { text-align: left; font-variant-numeric: tabular-nums; }
+
+  .field-name {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    color: #6b7385;
+    font-family: Consolas, "Courier New", monospace;
+  }
+
+  .missing {
+    margin: 12px 0 0;
+    border: 1px solid #d8dee9;
+    border-radius: 4px;
+    padding: 10px 14px;
+    font-size: 15px;
+    background: #fbfcfe;
+  }
+
+  .missing code, .raw {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13px;
+  }
+
+  .none { color: #6b7385; }
+
+  details {
+    margin-top: 24px;
+    border: 1px solid #d8dee9;
+    border-radius: 4px;
+    padding: 10px 14px;
+    background: #fbfcfe;
+  }
+
+  summary {
+    cursor: pointer;
+    font-size: 15px;
+    color: #2F5496;
+  }
+
+  .raw {
+    margin: 12px 0 0;
+    max-height: 260px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #3a4152;
+  }
+
+  footer {
+    max-width: 720px;
+    margin: 18px auto 0;
+    font-size: 13px;
+    color: #6b7385;
+    text-align: center;
+  }
+
+  footer a { color: #2F5496; }
+
+  /* narrow phones: keep both tables inside the card, same edges as the fields table */
+  @media (max-width: 480px) {
+    th, td { padding: 6px; }
+  }
+
+  .notice {
+    margin: 0 0 20px;
+    border: 1px solid #d8dee9;
+    border-radius: 4px;
+    padding: 12px 14px;
+    font-size: 14px;
+    line-height: 1.7;
+    background: #fbfcfe;
+    color: #4a5262;
+  }
+
+  .notice strong { color: #2F5496; }
+
+  .lang {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    font-size: 14px;
+    color: #4a5262;
+    cursor: pointer;
+  }
+
+  .lang input { width: 16px; height: 16px; accent-color: #2F5496; margin: 0; }
+
+  .net { display: block; margin-top: 8px; font-size: 13px; color: #6b7385; }
+
+  .net.off { color: #2F5496; }
+
+  footer .pick { margin-top: 10px; font-size: 14px; padding: 6px 14px; }
+</style>
+</head>
+<body>
+
+
+<main>
+  <h1>جدول</h1>
+  <p class="lead">
+    ارفع صورة فاتورة أو إيصال، واضغط «اقرأ الفاتورة». بيطلع لك التاريخ والمورد والإجمالي
+    والبنود في جدول صغير، وبعدها تنقلهم على إكسل أو أي حاجة تحبها.
+  </p>
+
+  <div class="notice">
+    <strong>النسخة دي بتشتغل جوه المتصفح.</strong> مفيش سيرفر ومفيش رفع للصورة، القراءة كلها على جهازك.
+    أول زيارة بتنزّل محرك القراءة وحزمة اللغة (حوالي 11 ميجا) وتتخزن على الجهاز، وبعد كده بتشتغل والنت مقفول خالص.
+    سيب الصفحة مفتوحة لحد ما التخزين يخلص.
+  </div>
+
+  <form id="form" novalidate>
+    <div class="drop" id="drop">
+      <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+      <button type="button" class="pick" id="pick">اختر صورة</button>
+      <p class="hint">أو اسحب الصورة وارميها هنا</p>
+      <p class="picked" id="picked">لسه ما اخترتش صورة.</p>
+      <img class="preview" id="preview" alt="" hidden>
+      <label class="lang"><input type="checkbox" id="arabic"> الفاتورة فيها عربي (بينزّل حزمة عربي إضافية أول مرة)</label>
+    </div>
+
+    <button type="submit" class="primary" id="send" disabled>اقرأ الفاتورة</button>
+  </form>
+
+  <div class="status" id="status" hidden></div>
+
+  <section id="result" hidden>
+    <h2>الحقول</h2>
+    <table>
+      <tbody id="fields"></tbody>
+    </table>
+
+    <p class="missing" id="missing" hidden></p>
+
+    <h2>البنود</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>الوصف<span class="field-name">description</span></th>
+          <th class="num">الكمية<span class="field-name">quantity</span></th>
+          <th class="num">سعر الوحدة<span class="field-name">unit_price</span></th>
+          <th class="num">المبلغ<span class="field-name">amount</span></th>
+        </tr>
+      </thead>
+      <tbody id="items"></tbody>
+    </table>
+
+    <details>
+      <summary>النص اللي اتقرأ من الصورة (raw OCR)</summary>
+      <pre class="raw" id="raw"></pre>
+    </details>
+  </section>
+</main>
+
+<footer>
+  القراءة أوتوماتيك، وممكن يفوتها رقم. لو حقل رجع فاضي بنقولك عليه بدل ما نطلعه صفر.
+  <br>
+  نسخة السيرفر: <a href="https://jadwal-api.onrender.com">jadwal-api.onrender.com</a> ·
+  <a href="https://jadwal-api.onrender.com/docs">واجهة الـ API</a>
+  <br>
+  <span class="net" id="net"></span>
+  <button type="button" class="pick" id="install" hidden>أضف الصفحة للشاشة الرئيسية</button>
+</footer>
+
+<script src="vendor/tesseract.min.js"></script>
+<script src="parse.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

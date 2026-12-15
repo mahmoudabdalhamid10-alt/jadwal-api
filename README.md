@@ -7,6 +7,10 @@ I keep typing invoices into spreadsheets by hand, so I wrote this: it reads the 
 Live: https://jadwal-api.onrender.com
 API docs: https://jadwal-api.onrender.com/docs
 
+Browser version, no server at all: https://mahmoudabdalhamid10-alt.github.io/jadwal-api/
+
+The same reading runs inside the page. Tesseract.js does the OCR in a worker and `web/parse.js` is `app/parse.py` ported rule for rule, so the fields and `unread_fields` come out the same. Nothing is uploaded. The first visit downloads the OCR engine and the language data (about 11 MB), a service worker keeps them on the device, and after that it works with the network off. The page is in `web/`, and the `gh-pages` branch is that folder published as a static site, so there is no instance to spin down. The server version above stays as it is.
+
 Open the live link, pick a photo of an invoice, press the button, and the fields come back on the page. The same reading is available as JSON from `POST /extract`.
 
 ## What it does
