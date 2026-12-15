@@ -31,6 +31,34 @@ class Invoice(BaseModel):
         description="The raw text we read, so you can see why a field came out the way it did",
     )
 
+    def mark_unread(self) -> "Invoice":
+        """Name the fields that are still empty. One rule, so a saved invoice says the same thing."""
+        wanted = ("vendor", "date", "currency", "subtotal", "tax", "total")
+        self.unread_fields = [name for name in wanted if getattr(self, name) is None]
+        if not self.line_items:
+            self.unread_fields.append("line_items")
+        return self
+
+
+class SavedInvoice(Invoice):
+    """An invoice we kept. ocr_text is the reading from the day it came in, edits never touch it."""
+
+    id: int
+    created_at: str = Field(description="When it was saved, UTC")
+    updated_at: str = Field(description="When it was last edited, UTC")
+
+
+class InvoiceEdit(BaseModel):
+    """The fields a person corrects by hand. A field you leave out keeps its value, null clears it."""
+
+    vendor: str | None = None
+    date: str | None = None
+    currency: str | None = None
+    subtotal: float | None = None
+    tax: float | None = None
+    total: float | None = None
+    line_items: list[LineItem] | None = None
+
 
 class TextIn(BaseModel):
     """Body for /extract/text."""

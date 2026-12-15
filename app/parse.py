@@ -192,8 +192,4 @@ def parse_invoice(text: str) -> Invoice:
         line_items=_line_items(lines),
         ocr_text=text,
     )
-    wanted = ("vendor", "date", "currency", "subtotal", "tax", "total")
-    invoice.unread_fields = [name for name in wanted if getattr(invoice, name) is None]
-    if not invoice.line_items:
-        invoice.unread_fields.append("line_items")
-    return invoice
+    return invoice.mark_unread()

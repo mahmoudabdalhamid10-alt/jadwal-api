@@ -19,6 +19,42 @@ Open the live link, pick a photo of an invoice, press the button, and the fields
 
 If a field is not on the page it comes back as `null` and its name is listed in `unread_fields`. Nothing is guessed, and nothing is filled in from arithmetic.
 
+## Endpoints
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `POST` | `/extract` | reads a photo and sends the fields back, keeps nothing |
+| `POST` | `/extract/text` | the same rules on text you already have |
+| `POST` | `/invoices` | reads a photo, saves the result, sends it back with its id |
+| `GET` | `/invoices` | everything saved, newest first |
+| `GET` | `/invoices/{id}` | one saved invoice |
+| `PUT` | `/invoices/{id}` | changes the fields a person fixes by hand |
+| `DELETE` | `/invoices/{id}` | removes it, answers 204 |
+| `GET` | `/health` | `{"status": "ok"}` |
+
+## Saved invoices
+
+`POST /invoices` runs the same reading as `/extract`, then keeps the result in a SQLite file and returns it with an `id`.
+
+`PUT /invoices/{id}` takes only the fields a person would correct by hand: `vendor`, `date`, `currency`, `subtotal`, `tax`, `total` and `line_items`. A field you leave out keeps its value, and a field you send as `null` is cleared. `ocr_text` is kept exactly as it was read the day the photo came in, and no edit touches it. `unread_fields` is worked out again after the edit, so it always says which fields are still empty.
+
+    curl -X POST http://127.0.0.1:8000/invoices \
+      -F "file=@samples/invoice_samir_trading.png"
+
+    curl http://127.0.0.1:8000/invoices
+
+    curl http://127.0.0.1:8000/invoices/1
+
+    curl -X PUT http://127.0.0.1:8000/invoices/1 \
+      -H "Content-Type: application/json" \
+      -d '{"vendor": "Samir Trading Co.", "total": 420.00}'
+
+    curl -i -X DELETE http://127.0.0.1:8000/invoices/1
+
+An id that is not there answers 404 with `{"detail": "No invoice with that id."}`.
+
+The file is `data/jadwal.db` by default and the table is created on startup if it is missing. Set `DB_PATH` to put the file somewhere else; on the host it points at the mounted disk, so the rows are still there after a restart.
+
 ## Diagrams
 
 ![System architecture](docs/architecture.png)
@@ -68,7 +104,7 @@ The answer, with `ocr_text` shortened:
 
 Import both files from `postman/`:
 
-- `jadwal.postman_collection.json` has three requests: health, extract an image, extract from text.
+- `jadwal.postman_collection.json` has eight requests: health, extract an image, extract from text, save an invoice, list the saved invoices, get one, edit one, delete one.
 - `jadwal.postman_environment.json` has `baseUrl`, set to `http://127.0.0.1:8000`.
 
 Point `baseUrl` at `https://jadwal-api.onrender.com` to hit the deployed copy. The image request attaches `samples/invoice_nile_textiles.png`, so pick that file if Postman asks.
@@ -77,11 +113,12 @@ Public copy of the collection: https://www.postman.com/mahmoud-sindbad-5575646/j
 
 ## How it is put together
 
-Three modules, about 250 lines.
+Four modules, about 350 lines.
 
 - `app/ocr.py` turns the image into text. One function, one dependency, Tesseract. An image narrower than 1000 pixels is doubled before OCR, because small crops read badly.
 - `app/parse.py` has the rules. This is where everything happens.
 - `app/main.py` has the endpoints. FastAPI writes the OpenAPI page at `/docs` by itself.
+- `app/store.py` is the saved invoices: one SQLite file, one table, plain SQL. The table is made on startup, so a fresh disk and an old one both work.
 
 The rules, in the order they run:
 
@@ -97,14 +134,14 @@ The rules, in the order they run:
 
     pytest
 
-20 tests. The rules are tested on text, one test checks the page at `/` comes back as HTML, and one pushes a real sample image through Tesseract and checks the result.
+30 tests. The rules are tested on text, one test checks the page at `/` comes back as HTML, one pushes a real sample image through Tesseract and checks the result, and the saved invoices are tested on their own file so one test never sees what another one saved.
 
 ## Docker
 
     docker build -t jadwal .
     docker run -p 7860:7860 jadwal
 
-The container listens on `PORT` when the host sets one, and on 7860 otherwise.
+The container listens on `PORT` when the host sets one, and on 7860 otherwise. Set `DB_PATH` to the mounted disk if you want the saved invoices to outlive the container.
 
 ## Known limits
 
@@ -123,6 +160,14 @@ The container listens on `PORT` when the host sets one, and on 7860 otherwise.
 
 لينك الشغل: https://jadwal-api.onrender.com
 صفحة الـ API: https://jadwal-api.onrender.com/docs
+
+### الحفظ والتعديل
+
+`POST /invoices` بيقرا الصورة زي `/extract` بالظبط، بس بيحفظ النتيجة في ملف SQLite ويرجّعها ومعاها `id`.
+
+`PUT /invoices/{id}` بياخد الحقول اللي بتتصلح بالإيد: اسم البائع، التاريخ، العملة، المجموع الفرعي، الضريبة، الإجمالي، والبنود. الحقل اللي مش بتبعته بيفضل زي ما هو، واللي بتبعته `null` بيتفضّى. النص اللي اتقري من الصورة (`ocr_text`) بيفضل زي ما هو ومفيش تعديل بيغيّره.
+
+`GET /invoices` بيرجّع كل المحفوظ من الأحدث، و`DELETE /invoices/{id}` بيمسحه وبيرد 204. أي `id` مش موجود بيرد 404.
 
 ### التشغيل
 
