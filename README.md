@@ -53,7 +53,7 @@ If a field is not on the page it comes back as `null` and its name is listed in 
 
 An id that is not there answers 404 with `{"detail": "No invoice with that id."}`.
 
-The file is `data/jadwal.db` by default and the table is created on startup if it is missing. Set `DB_PATH` to put the file somewhere else; on the host it points at the mounted disk, so the rows are still there after a restart.
+The file is `data/jadwal.db` by default and the table is created on startup if it is missing. Set `DB_PATH` to put it somewhere else; on a host with a disk, point it at the mount and the rows outlive a restart. The free Render instance has no disk, so there the file sits inside the container: it lasts while the instance is up, and a redeploy starts again from an empty list.
 
 ## Diagrams
 
@@ -168,6 +168,8 @@ The container listens on `PORT` when the host sets one, and on 7860 otherwise. S
 `PUT /invoices/{id}` بياخد الحقول اللي بتتصلح بالإيد: اسم البائع، التاريخ، العملة، المجموع الفرعي، الضريبة، الإجمالي، والبنود. الحقل اللي مش بتبعته بيفضل زي ما هو، واللي بتبعته `null` بيتفضّى. النص اللي اتقري من الصورة (`ocr_text`) بيفضل زي ما هو ومفيش تعديل بيغيّره.
 
 `GET /invoices` بيرجّع كل المحفوظ من الأحدث، و`DELETE /invoices/{id}` بيمسحه وبيرد 204. أي `id` مش موجود بيرد 404.
+
+الملف اسمه `data/jadwal.db` وبيتعمل لوحده أول ما السيرفر يقوم. تقدر تغيّر مكانه بـ `DB_PATH`؛ على استضافة فيها ديسك بتخليه يشاور عليه والصفوف تفضل بعد إعادة التشغيل. النسخة المجانية على Render ملهاش ديسك، فالملف جوه الكونتينر: بيفضل طول ما النسخة شغالة، وأول ما تعمل deploy من جديد القائمة بتبدأ فاضية.
 
 ### التشغيل
 
