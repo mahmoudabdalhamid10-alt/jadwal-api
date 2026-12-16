@@ -22,7 +22,7 @@ def test_reads_a_plain_invoice():
     assert invoice.subtotal == 1200.0
     assert invoice.tax == 168.0
     assert invoice.total == 1368.0
-    assert invoice.unread_fields == []
+    assert invoice.unread_fields == ["invoice_number"]
 
 
 def test_vendor_merged_with_the_header_word():
@@ -97,4 +97,13 @@ def test_currency_from_symbol():
 def test_empty_text_has_nothing_to_read():
     invoice = parse_invoice("")
     assert invoice.vendor is None
-    assert invoice.unread_fields == ["vendor", "date", "currency", "subtotal", "tax", "total", "line_items"]
+    assert invoice.unread_fields == [
+        "vendor",
+        "invoice_number",
+        "date",
+        "currency",
+        "subtotal",
+        "tax",
+        "total",
+        "line_items",
+    ]

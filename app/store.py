@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS invoices (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     vendor TEXT,
+    invoice_number TEXT,
     date TEXT,
     currency TEXT,
     subtotal REAL,
@@ -40,6 +41,10 @@ def init() -> None:
     """Make the file and the table if they are not there yet. Runs on startup."""
     with connect() as connection:
         connection.executescript(SCHEMA)
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(invoices)")}
+        if "invoice_number" not in columns:
+            # a file written by the version before this one
+            connection.execute("ALTER TABLE invoices ADD COLUMN invoice_number TEXT")
 
 
 def _now() -> str:
@@ -52,6 +57,7 @@ def _saved(row: sqlite3.Row) -> SavedInvoice:
         created_at=row["created_at"],
         updated_at=row["updated_at"],
         vendor=row["vendor"],
+        invoice_number=row["invoice_number"] if "invoice_number" in row.keys() else None,
         date=row["date"],
         currency=row["currency"],
         subtotal=row["subtotal"],
@@ -70,12 +76,13 @@ def save(invoice: Invoice) -> SavedInvoice:
     with connect() as connection:
         cursor = connection.execute(
             "INSERT INTO invoices"
-            " (created_at, updated_at, vendor, date, currency, subtotal, tax, total, line_items, ocr_text)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " (created_at, updated_at, vendor, invoice_number, date, currency, subtotal, tax, total, line_items, ocr_text)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 stamp,
                 stamp,
                 invoice.vendor,
+                invoice.invoice_number,
                 invoice.date,
                 invoice.currency,
                 invoice.subtotal,
