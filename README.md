@@ -22,7 +22,7 @@ Instapay transfer, then a code is sent on WhatsApp. There is no card gateway.
 
 Two engines, in order:
 
-- **Gemini vision** (`GEMINI_MODEL`, default `gemini-2.5-flash`) reads the photo and returns the fields as JSON, together with a full transcription of the page.
+- **Gemini vision** (`GEMINI_MODEL`, default `gemini-3.5-flash`) reads the photo and returns the fields as JSON, together with a full transcription of the page.
 - **Tesseract + the rules in `app/parse.py`** is the fallback: when no key is set, or when the model fails. Its answers are marked `engine: "ocr"` and the page warns that the numbers need a closer look.
 
 Every number the model reports is then checked against the transcription: a total that does
@@ -63,7 +63,7 @@ All sheets are RTL, money is `#,##0.00`, and the sheet fits one page wide when p
 | Variable | Default | What it is |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | empty | the vision reader; without it the app falls back to Tesseract |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | which model reads the photo |
+| `GEMINI_MODEL` | `gemini-3.5-flash` | which model reads the photo |
 | `FREE_LIMIT` | `5` | free invoices per device |
 | `PRICE_PER_PAGE` / `BULK_PAGES` / `BULK_PRICE` | `10` / `100` / `800` | what the page shows |
 | `VODAFONE_NUMBER` / `INSTAPAY_NUMBER` / `WHATSAPP_NUMBER` | Mo's number | where the money goes |
