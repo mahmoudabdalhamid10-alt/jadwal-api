@@ -154,3 +154,22 @@ def test_legacy_text_endpoint_still_works(client):
     assert body["vendor"] == "NILE TEXTILES"
     assert body["date"] == "2026-11-04"
     assert body["total"] == 900.0
+
+
+def test_a_hashed_code_from_the_repo_redeems(client, tmp_path, monkeypatch):
+    import hashlib
+    import re
+
+    from app import codes
+
+    code = "JDW-AB2CD-EF3GH"
+    key = re.sub(r"[^A-Z0-9]", "", code.upper())
+    listing = tmp_path / "codes.sha256"
+    listing.write_text(hashlib.sha256(key.encode()).hexdigest() + ",7\n")
+    monkeypatch.setattr(codes, "HASHED", listing)
+    monkeypatch.setattr(codes, "used", lambda _code: False)
+    monkeypatch.setattr(codes, "mark", lambda *a, **k: None)
+
+    response = client.post("/api/redeem", json={"code": "jdw ab2cd ef3gh"})
+    assert response.status_code == 200
+    assert response.json()["quota"]["paid_left"] == 7

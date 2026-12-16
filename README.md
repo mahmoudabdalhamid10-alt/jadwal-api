@@ -75,9 +75,15 @@ All sheets are RTL, money is `#,##0.00`, and the sheet fits one page wide when p
 
 ## Codes and money
 
-Make codes with `python scripts/make_codes.py 20 10` (20 codes worth 10 invoices each), put
-the lines in the codes secret file on the host, and hand them out after each transfer. A code
-is single use in the log; the credit it grants lives in the customer's signed cookie.
+Make codes with `python scripts/make_codes.py 20 10` (20 codes worth 10 invoices each) and hand
+them out after each transfer. A code is single use in the log; the credit it grants lives in
+the customer's signed cookie.
+
+The repo carries `app/codes.sha256` — the SHA-256 of each live code, one per line as
+`hash,pages`. That keeps the list out of the public repo while still letting the running
+service check a code. Codes are 10 characters from a 32-letter alphabet (50 bits), so the
+hashes are not worth brute forcing. Keep the plaintext list in `codes.txt` (git-ignored) as
+the one Mo hands out.
 
 ## Run it locally
 

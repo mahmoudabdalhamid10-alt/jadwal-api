@@ -5,6 +5,7 @@ A code is single use in the log below, which is best effort: the free plan has n
 so the log is lost on restart while the credit itself lives in the customer's signed cookie.
 """
 
+import hashlib
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,8 +22,27 @@ CREATE TABLE IF NOT EXISTS redemptions (
 """
 
 
+HASHED = Path(__file__).resolve().parent / "codes.sha256"
+
+
 def _normalise(code: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", (code or "").upper())
+
+
+def _hashed() -> dict[str, int]:
+    """SHA-256 of each code, so the list can sit in a public repo without giving codes away."""
+    table: dict[str, int] = {}
+    if not HASHED.is_file():
+        return table
+    for line in HASHED.read_text(encoding="utf-8").splitlines():
+        parts = [part.strip() for part in line.split(",") if part.strip()]
+        if len(parts) < 2 or not parts[0]:
+            continue
+        try:
+            table[parts[0].lower()] = int(parts[1])
+        except ValueError:
+            continue
+    return table
 
 
 def load() -> dict[str, int]:
@@ -83,10 +103,12 @@ def redeem(code: str, device: str = "") -> tuple[int | None, str]:
     if len(key) < 6:
         return None, "الكود قصير. اكتبه زي ما وصلك بالظبط."
     table = load()
-    if key not in table:
+    pages = table.get(key)
+    if pages is None:
+        pages = _hashed().get(hashlib.sha256(key.encode("utf-8")).hexdigest())
+    if pages is None:
         return None, "الكود مش موجود. اتأكد منه أو كلّمنا على واتساب."
     if used(key):
         return None, "الكود ده اتستخدم قبل كده."
-    pages = table[key]
     mark(key, pages, device)
     return pages, "تم"
