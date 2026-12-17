@@ -120,7 +120,10 @@ def api_extract(request: Request, response: Response, sample: str | None = Form(
             detail="بنقرأ الفواتير التجريبية بس دلوقتي. الفواتير الحقيقية موقوفة مؤقتًا.",
         )
     _throttle(request)
-    data = (SAMPLES / DEMO_INVOICES[sample][0]).read_bytes()
+    path = SAMPLES / DEMO_INVOICES[sample][0]
+    if not path.is_file():
+        raise HTTPException(status_code=503, detail="الفاتورة التجريبية مش موجودة على السيرفر. جرّب تاني بعد شوية.")
+    data = path.read_bytes()
     invoice = extract.read(data)
     state = _state(request)
     _remember(response, state)

@@ -12,6 +12,8 @@ WORKDIR /code
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+# the sample invoices the public page reads while real photos are paused
+COPY samples ./samples
 
 # PORT if the host sets one, otherwise 7860
 EXPOSE 7860
