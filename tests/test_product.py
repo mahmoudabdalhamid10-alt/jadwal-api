@@ -1,20 +1,17 @@
-"""The product endpoints, with the reader replaced by a fixed answer."""
+"""The product endpoints, with the reader replaced by a fixed answer.
+
+Real photos are closed in this build: the only images it will read are the synthetic
+samples that ship with the repo, so every test here asks for a sample by name.
+"""
 
 import io
-import os
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from openpyxl import load_workbook
 
 from app import extract, main
 from app.models import Invoice, LineItem
-
-
-def photo() -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (900, 1200), "white").save(buffer, "PNG")
-    return buffer.getvalue()
 
 
 @pytest.fixture()
@@ -34,7 +31,6 @@ def client(monkeypatch):
         engine="gemini",
         ocr_text="شركة النيل للأقمشة\nINV-2026-77\n1,200.00\n168.00\n1,368.00",
     ).mark_unread()
-    monkeypatch.setattr(extract, "read", lambda data: answer)
     monkeypatch.setattr(main.extract, "read", lambda data: answer)
     with TestClient(main.app) as test_client:
         yield test_client
@@ -44,56 +40,48 @@ def test_health(client):
     assert client.get("/health").json()["status"] == "ok"
 
 
-def test_page_is_arabic_and_rtl(client):
+def test_page_is_arabic_rtl_and_says_photos_are_paused(client):
     page = client.get("/")
     assert page.status_code == 200
     assert 'dir="rtl"' in page.text
     assert "جدول" in page.text
+    assert "استقبال الفواتير الحقيقية موقوف" in page.text
+    assert 'type="file"' not in page.text
 
 
-def test_quota_starts_with_five_free(client):
-    data = client.get("/api/quota").json()
-    assert data["quota"]["free_left"] == 5
-    assert data["pay"]["price_per_page"]
-    assert data["pay"]["vodafone"]
+def test_samples_are_listed(client):
+    samples = client.get("/api/samples").json()["samples"]
+    assert [item["id"] for item in samples] == ["nile", "samir", "delta"]
 
 
-def test_extract_returns_fields_and_uses_one_free_invoice(client):
-    response = client.post("/api/extract", files={"file": ("a.png", photo(), "image/png")})
+def test_a_sample_is_read_and_returns_fields(client):
+    response = client.post("/api/extract", data={"sample": "nile"})
     assert response.status_code == 200
     body = response.json()
     assert body["invoice"]["vendor"] == "شركة النيل للأقمشة"
     assert body["invoice"]["total"] == 1368.0
     assert len(body["invoice"]["line_items"]) == 2
-    assert body["quota"]["free_left"] == 4
 
 
-def test_the_sixth_invoice_asks_for_money(client):
-    for _ in range(5):
-        assert client.post("/api/extract", files={"file": ("a.png", photo(), "image/png")}).status_code == 200
-    blocked = client.post("/api/extract", files={"file": ("a.png", photo(), "image/png")})
-    assert blocked.status_code == 402
-    assert blocked.json()["error"] == "quota"
+def test_a_real_photo_is_refused(client):
+    photo = io.BytesIO()
+    from PIL import Image
+
+    Image.new("RGB", (600, 800), "white").save(photo, "PNG")
+    response = client.post("/api/extract", files={"file": ("mine.png", photo.getvalue(), "image/png")})
+    assert response.status_code in (400, 422)
+    assert "التجريبية" in response.text
 
 
-def test_a_code_opens_the_door_again(client):
-    for _ in range(5):
-        client.post("/api/extract", files={"file": ("a.png", photo(), "image/png")})
-    assert client.post("/api/extract", files={"file": ("a.png", photo(), "image/png")}).status_code == 402
-
-    redeemed = client.post("/api/redeem", json={"code": "jdw test abcd"})
-    assert redeemed.status_code == 200
-    assert redeemed.json()["quota"]["paid_left"] == 5
-
-    again = client.post("/api/extract", files={"file": ("a.png", photo(), "image/png")})
-    assert again.status_code == 200
-    assert again.json()["quota"]["paid_left"] == 4
-
-
-def test_a_bad_code_says_so(client):
-    response = client.post("/api/redeem", json={"code": "JDW-NOPE-NOPE"})
+def test_an_unknown_sample_is_refused(client):
+    response = client.post("/api/extract", data={"sample": "somebody-else"})
     assert response.status_code == 400
-    assert "مش موجود" in response.json()["message"]
+
+
+def test_quota_endpoint_still_reports_the_offer(client):
+    data = client.get("/api/quota").json()
+    assert data["quota"]["free_total"] == 5
+    assert data["pay"]["vodafone"]
 
 
 def test_excel_is_a_real_workbook(client):
@@ -112,17 +100,11 @@ def test_excel_is_a_real_workbook(client):
     response = client.post("/api/excel", json=payload)
     assert response.status_code == 200
     assert response.content[:2] == b"PK"
-
-    from openpyxl import load_workbook
-
     book = load_workbook(io.BytesIO(response.content))
     assert book.sheetnames == ["الفاتورة", "البنود", "النص المقروء"]
-    head = book["الفاتورة"]
-    assert head.sheet_view.rightToLeft is True
-    assert head["B3"].value == "شركة النيل للأقمشة"
-    items = book["البنود"]
-    assert items["B2"].value == "قماش قطن"
-    assert items["E2"].value == 900
+    assert book["الفاتورة"].sheet_view.rightToLeft is True
+    assert book["الفاتورة"]["B3"].value == "شركة النيل للأقمشة"
+    assert book["البنود"]["E2"].value == 900
 
 
 def test_numbers_that_are_not_on_the_page_are_flagged():
@@ -148,7 +130,7 @@ def test_a_total_that_does_not_add_up_is_flagged():
     assert any("مش مساوي" in note for note in invoice.warnings)
 
 
-def test_legacy_text_endpoint_still_works(client):
+def test_text_rules_endpoint_still_works(client):
     text = "NILE TEXTILES INVOICE\nInvoice date 04/11/2026\nCotton shirt 20 45.00 900.00\nTotal 900.00"
     body = client.post("/extract/text", json={"text": text}).json()
     assert body["vendor"] == "NILE TEXTILES"

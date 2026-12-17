@@ -8,6 +8,24 @@ Excel and Google Sheets with the numbers already formatted.
 
 Live: https://jadwal-api.onrender.com
 
+## Paused: real invoice photos (Dec 17)
+
+The public page no longer accepts real invoice photos. The reader is the free tier of a
+vision model whose terms tell people not to submit sensitive or personal information and say
+inputs may be used to improve the product and be reviewed by people. An invoice is someone's
+financial and commercial data, so until the reading path is a paid, no-training endpoint, the
+only images this build will read are the three synthetic samples in `samples/`.
+
+- `POST /api/extract` takes `sample=nile|samir|delta` and nothing else. An uploaded file is
+  refused before it is read or sent anywhere.
+- The page says this in Arabic above the sample buttons.
+- The v1 demo endpoints are closed and answer 410: `POST /extract` (read any photo),
+  `POST/GET/PUT/DELETE /invoices` (kept readings on the host and served them to anyone).
+  `POST /extract/text` stays: it runs local rules on text, with no network call and no storage.
+
+Everything else is unchanged and waiting: the Arabic page, the Excel file, the free allowance,
+the codes and the price.
+
 ## What a customer does
 
 1. Opens the page, taps one button, takes a photo of the invoice (or picks one from the gallery).

@@ -5,13 +5,28 @@ from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi import FastAPI, Form, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from . import codes, config, excel, extract, parse, quota, store
-from .models import ExcelIn, Invoice, InvoiceEdit, RedeemIn, SavedInvoice, TextIn
+from .models import ExcelIn, Invoice, RedeemIn, TextIn
 
 PAGE = Path(__file__).resolve().parent / "static" / "index.html"
+SAMPLES = Path(__file__).resolve().parent.parent / "samples"
+
+# Real photos are paused. The free tier of the reading model may review what it is sent,
+# and an invoice is someone's financial data, so the only images this build reads are the
+# synthetic ones that ship with the repo.
+DEMO_INVOICES = {
+    "nile": ("invoice_nile_textiles.png", "فاتورة تجريبية — عربي"),
+    "samir": ("invoice_samir_trading.png", "فاتورة تجريبية — عربي ٢"),
+    "delta": ("receipt_delta_supplies.png", "إيصال تجريبي — إنجليزي"),
+}
+
+GONE = {
+    "error": "gone",
+    "message": "الخدمة دي اتقفلت. الموقع بيشتغل على الفواتير التجريبية بس دلوقتي.",
+}
 
 # one photo per person per couple of seconds, and a ceiling per address per hour
 _recent: dict[str, deque] = defaultdict(lambda: deque(maxlen=64))
@@ -89,28 +104,25 @@ def api_quota(request: Request, response: Response):
     return {"quota": quota.snapshot(state), "pay": _paywall()}
 
 
+@app.get("/api/samples", tags=["product"])
+def api_samples():
+    """The synthetic invoices this build will read. Nothing else is accepted."""
+    return {"samples": [{"id": key, "label": label} for key, (_, label) in DEMO_INVOICES.items()]}
+
+
 @app.post("/api/extract", tags=["product"])
-async def api_extract(request: Request, response: Response, file: UploadFile = File(...)):
-    """Read one photo. The first FREE_LIMIT are free, after that it needs credit."""
-    state = _state(request)
-    if not quota.can_use(state):
-        return JSONResponse(
-            status_code=402,
-            content={
-                "error": "quota",
-                "message": "خلصت الفواتير المجانية. حوّل على فودافون كاش وخد كود تفعيل.",
-                "quota": quota.snapshot(state),
-                "pay": _paywall(),
-            },
+def api_extract(request: Request, response: Response, sample: str | None = Form(None)):
+    """Read one of the bundled sample invoices. Real photos are refused on purpose."""
+    if sample not in DEMO_INVOICES:
+        # a photo posted here is refused before it is read or sent anywhere
+        raise HTTPException(
+            status_code=400,
+            detail="بنقرأ الفواتير التجريبية بس دلوقتي. الفواتير الحقيقية موقوفة مؤقتًا.",
         )
     _throttle(request)
-    data = await file.read()
-    if not data:
-        raise HTTPException(status_code=400, detail="مفيش صورة وصلت. اختار صورة تاني.")
-    if len(data) > config.MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="الصورة كبيرة أوي. صوّرها بجودة أقل.")
+    data = (SAMPLES / DEMO_INVOICES[sample][0]).read_bytes()
     invoice = extract.read(data)
-    quota.consume(state)
+    state = _state(request)
     _remember(response, state)
     return {"invoice": invoice.model_dump(), "quota": quota.snapshot(state), "pay": _paywall()}
 
@@ -151,56 +163,28 @@ def api_redeem(body: RedeemIn, request: Request, response: Response):
     return {"granted": pages, "quota": quota.snapshot(state), "pay": _paywall()}
 
 
-# --- the open API that was here before the product, kept working ---------------
+# --- the v1 demo endpoints are closed ---------------------------------------
+# /extract read any photo and sent it to the model, and /invoices kept readings and served
+# them to anyone who asked. Neither may run while the reading path is a free-tier model.
 
 
-@app.post("/extract", response_model=Invoice, tags=["extract"])
-async def extract_one(request: Request, file: UploadFile = File(..., description="JPG, PNG or WEBP photo or scan")):
-    """Read an invoice image and return its fields. No quota, one address is throttled."""
-    _throttle(request)
-    return extract.read(await file.read())
+@app.post("/extract", tags=["closed"])
+def extract_closed():
+    """Closed: it read any uploaded photo and sent it to the model."""
+    return JSONResponse(status_code=410, content=GONE)
+
+
+@app.post("/invoices", tags=["closed"])
+@app.get("/invoices", tags=["closed"])
+@app.get("/invoices/{invoice_id}", tags=["closed"])
+@app.put("/invoices/{invoice_id}", tags=["closed"])
+@app.delete("/invoices/{invoice_id}", tags=["closed"])
+def invoices_closed(invoice_id: int | None = None):
+    """Closed: it kept readings on the host and served them to anyone."""
+    return JSONResponse(status_code=410, content=GONE)
 
 
 @app.post("/extract/text", response_model=Invoice, tags=["extract"])
 def extract_text(body: TextIn):
     """Run the same rules on text you already have. This is how the tests run."""
     return parse.parse_invoice(body.text)
-
-
-@app.post("/invoices", response_model=SavedInvoice, status_code=201, tags=["invoices"])
-async def create_invoice(request: Request, file: UploadFile = File(..., description="JPG, PNG or WEBP photo or scan")):
-    """Read the photo, keep the result, and send it back with the id it was saved under."""
-    _throttle(request)
-    return store.save(extract.read(await file.read()))
-
-
-@app.get("/invoices", response_model=list[SavedInvoice], tags=["invoices"])
-def list_invoices():
-    """Everything that was saved, newest first."""
-    return store.list_all()
-
-
-@app.get("/invoices/{invoice_id}", response_model=SavedInvoice, tags=["invoices"])
-def get_invoice(invoice_id: int):
-    """One saved invoice."""
-    invoice = store.get(invoice_id)
-    if invoice is None:
-        raise HTTPException(status_code=404, detail="No invoice with that id.")
-    return invoice
-
-
-@app.put("/invoices/{invoice_id}", response_model=SavedInvoice, tags=["invoices"])
-def edit_invoice(invoice_id: int, body: InvoiceEdit):
-    """Change the fields a person would fix by hand. The OCR text stays as it was read."""
-    invoice = store.update(invoice_id, body.model_dump(exclude_unset=True))
-    if invoice is None:
-        raise HTTPException(status_code=404, detail="No invoice with that id.")
-    return invoice
-
-
-@app.delete("/invoices/{invoice_id}", status_code=204, tags=["invoices"])
-def delete_invoice(invoice_id: int):
-    """Remove it. Nothing is kept."""
-    if not store.delete(invoice_id):
-        raise HTTPException(status_code=404, detail="No invoice with that id.")
-    return Response(status_code=204)

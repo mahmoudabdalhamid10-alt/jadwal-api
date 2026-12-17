@@ -181,26 +181,20 @@
       <div class="badge" id="quotaBadge">…</div>
     </div>
     <h1>صوّر الفاتورة، راجع الأرقام، ونزّل إكسل</h1>
-    <p class="sub">فاتورة أو بيان أو جدول مطبوع — عربي أو إنجليزي. أول ٥ فواتير مجانًا.</p>
+    <p class="sub">قراءة فاتورة أو بيان أو جدول مطبوع وتحويله لملف إكسل — عربي أو إنجليزي.</p>
   </div>
 </header>
 
 <main class="wrap">
 
   <section class="card" id="uploadCard">
-    <div class="drop" id="drop">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-        <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2a2 2 0 0 0 1.7-.95l.5-.8A1.5 1.5 0 0 1 11.2 3.5h1.6a1.5 1.5 0 0 1 1.3.75l.5.8A2 2 0 0 0 16.3 6h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/>
-        <circle cx="12" cy="12.4" r="3.4"/>
-      </svg>
-      <p>صوّر الفاتورة بالكاميرا أو اختار صورة من المعرض</p>
-      <button class="primary" id="pickBtn" type="button">صوّر أو اختار صورة</button>
-      <input type="file" id="file" accept="image/*" class="hidden">
-      <p class="small" style="margin-top:10px;margin-bottom:0">الصورة بتتقرأ وبس — مش بنحفظها عندنا.</p>
+    <div class="warn" style="margin-bottom:14px">
+      <b>استقبال الفواتير الحقيقية موقوف مؤقتًا.</b>
+      <p style="margin:6px 0 0">إحنا مش بنحفظ أي صورة عندنا، لكن القراءة بتحصل بموديل مجاني شروطه بتسمح إن اللي بيتبعتله يتراجع أو يتستخدم في تحسين الخدمة، وفاتورتك بيانات مالية. عشان كده الموقع دلوقتي بيقرأ فواتير تجريبية بس، وهنرجّع استقبال فواتيرك أول ما نركّب مسار قراءة خاص.</p>
     </div>
-
-    <div class="preview" id="preview"><img id="previewImg" alt="صورة الفاتورة"></div>
-
+    <p class="small" style="margin:0 0 10px">جرّب على واحدة من الفواتير التجريبية دي:</p>
+    <div id="sampleButtons" style="display:grid;gap:8px"></div>
+    <div class="preview" id="preview"><img id="previewImg" alt="الفاتورة التجريبية"></div>
     <div class="spin" id="spin"><span class="dot"></span><span id="spinText">بنقرأ الفاتورة…</span></div>
   </section>
 
@@ -280,7 +274,7 @@
   </section>
 
   <footer>
-    <p>جدول — خدمة قراءة الفواتير وتحويلها لإكسل. الدفع اليدوي على فودافون كاش أو إنستاباي.</p>
+    <p>جدول — قراءة الفواتير وتحويلها لإكسل. مفيش صور بتتحفظ عندنا، وبنقرأ الفواتير التجريبية بس دلوقتي.</p>
     <p><a id="waLink" href="#" target="_blank" rel="noopener">كلّمنا على واتساب</a></p>
   </footer>
 </main>
@@ -314,8 +308,8 @@
     state.busy = on;
     $("spin").classList.toggle("on", on);
     if (text) $("spinText").textContent = text;
-    $("drop").classList.toggle("busy", on);
-    $("pickBtn").disabled = on;
+    $("sampleButtons").style.opacity = on ? "0.5" : "1";
+    Array.prototype.forEach.call($("sampleButtons").querySelectorAll("button"), function (b) { b.disabled = on; });
   }
 
   function showPaywall() {
@@ -449,9 +443,28 @@
     };
   }
 
-  function extract(file) {
+  function loadSamples() {
+    fetch("/api/samples", { credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var box = $("sampleButtons");
+        box.innerHTML = "";
+        (data.samples || []).forEach(function (item) {
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "ghost";
+          button.style.width = "100%";
+          button.textContent = item.label;
+          button.addEventListener("click", function () { extractSample(item.id); });
+          box.appendChild(button);
+        });
+      })
+      .catch(function () {});
+  }
+
+  function extractSample(sample) {
     var form = new FormData();
-    form.append("file", file);
+    form.append("sample", sample);
     setBusy(true, "بنقرأ الفاتورة…");
     $("resultCard").classList.add("hidden");
     $("payCard").classList.remove("on");
@@ -544,23 +557,10 @@
       });
   }
 
-  $("pickBtn").addEventListener("click", function () { $("file").click(); });
-  $("file").addEventListener("change", function (event) {
-    var file = event.target.files && event.target.files[0];
-    if (!file) return;
-    if (file.size > 12 * 1024 * 1024) {
-      alert("الصورة كبيرة أوي. صوّرها بجودة أقل.");
-      return;
-    }
-    $("previewImg").src = URL.createObjectURL(file);
-    $("preview").style.display = "block";
-    extract(file);
-  });
   $("downloadBtn").addEventListener("click", download);
   $("againBtn").addEventListener("click", function () {
     $("resultCard").classList.add("hidden");
     $("preview").style.display = "none";
-    $("file").value = "";
     $("uploadCard").scrollIntoView({ behavior: "smooth", block: "start" });
   });
   $("addRow").addEventListener("click", function () {
@@ -572,6 +572,7 @@
   });
 
   loadQuota();
+  loadSamples();
 })();
 </script>
 </body>
