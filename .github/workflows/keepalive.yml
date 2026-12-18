@@ -1,0 +1,16 @@
+name: keepalive
+
+# The free instance sleeps after 15 minutes without a request, and the first request after
+# that waits ~50 seconds for it to boot. This ping keeps it awake. /health does no work: it
+# does not touch tesseract, the model or the disk.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake the instance
+        run: curl -fsS --max-time 100 https://jadwal-api.onrender.com/health

@@ -105,11 +105,12 @@ def _from_gemini(payload: dict) -> Invoice:
     return invoice
 
 
-def _from_tesseract(data: bytes) -> Invoice:
+def _from_tesseract(image: bytes) -> Invoice:
+    """OCR the 1800 px JPEG that prepare() made, not the original phone photo."""
     from . import ocr  # imported here so a host without tesseract still starts
 
     try:
-        text = ocr.read_text(data)
+        text = ocr.read_text(image)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=503, detail="القراءة التلقائية متوقفة دلوقتي. جرّب تاني بعد شوية.") from exc
     if not text.strip():
@@ -161,12 +162,12 @@ def read(data: bytes) -> Invoice:
         try:
             invoice = _from_gemini(gemini.read(image, mime))
         except Exception:  # noqa: BLE001 - a model that is down must not take the product down
-            invoice = _from_tesseract(data)
+            invoice = _from_tesseract(image)
         else:
             _check_numbers(invoice)
             _check_sums(invoice)
             return invoice.mark_unread()
-    invoice = _from_tesseract(data)
+    invoice = _from_tesseract(image)
     _check_numbers(invoice)
     _check_sums(invoice)
     return invoice.mark_unread()

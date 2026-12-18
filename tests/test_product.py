@@ -203,3 +203,38 @@ def test_a_hashed_code_from_the_repo_redeems(client, tmp_path, monkeypatch):
     response = client.post("/api/redeem", json={"code": "jdw ab2cd ef3gh"})
     assert response.status_code == 200
     assert response.json()["quota"]["paid_left"] == 7
+
+
+def test_a_dead_model_key_is_skipped_instead_of_waited_on(monkeypatch):
+    """Two failures in a row and the reader stops asking, so the person is not kept waiting."""
+    from app import config, gemini
+
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "a-key")
+    monkeypatch.setattr(gemini, "_failures", 0)
+    monkeypatch.setattr(gemini, "_skip_until", 0.0)
+    assert gemini.available() is True
+    gemini.note_failure()
+    assert gemini.available() is True
+    gemini.note_failure()
+    assert gemini.available() is False
+    gemini.note_success()
+    monkeypatch.setattr(gemini, "_skip_until", 0.0)
+    assert gemini.available() is True
+
+
+def test_tesseract_reads_the_shrunken_jpeg(monkeypatch):
+    """OCR gets the 1800 px JPEG prepare() made, not the original upload."""
+    from app import extract
+
+    seen = {}
+
+    def fake_read_text(image):
+        seen["bytes"] = image
+        return "SOHAG HARDWARE\nInvoice date 17/12/2026\nTotal 8,094.00"
+
+    monkeypatch.setattr("app.ocr.read_text", fake_read_text)
+    big = image_bytes(size=(3000, 4000))
+    invoice = extract.read(big)
+    assert seen["bytes"] is not big
+    assert len(seen["bytes"]) < len(big)
+    assert invoice.engine == "ocr"

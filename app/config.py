@@ -13,7 +13,7 @@ def _int(name: str, default: int) -> int:
 # reading
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash").strip()
-GEMINI_TIMEOUT = _int("GEMINI_TIMEOUT", 75)
+GEMINI_TIMEOUT = _int("GEMINI_TIMEOUT", 30)
 # only changed when a test points the reader at a stub
 GEMINI_BASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
 

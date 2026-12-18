@@ -2,6 +2,7 @@
 
 import base64
 import json
+import time
 import urllib.error
 import urllib.request
 
@@ -52,8 +53,30 @@ SCHEMA = {
 }
 
 
+# The free tier answers 429 in bursts, and each failed attempt costs the person a minute of
+# waiting. After two failures in a row we stop asking for a while and read with tesseract, so
+# the answer comes back in seconds instead of stalling on a key that is out of quota.
+FAILS_BEFORE_SKIP = 2
+SKIP_SECONDS = 600
+_failures = 0
+_skip_until = 0.0
+
+
 def available() -> bool:
-    return bool(config.GEMINI_API_KEY)
+    return bool(config.GEMINI_API_KEY) and time.time() >= _skip_until
+
+
+def note_failure() -> None:
+    global _failures, _skip_until
+    _failures += 1
+    if _failures >= FAILS_BEFORE_SKIP:
+        _skip_until = time.time() + SKIP_SECONDS
+        _failures = 0
+
+
+def note_success() -> None:
+    global _failures
+    _failures = 0
 
 
 def _post(body: dict, timeout: int) -> dict:
@@ -72,6 +95,16 @@ def _post(body: dict, timeout: int) -> dict:
 
 def read(image: bytes, mime: str) -> dict:
     """Send the photo and get the fields back. Raises on anything that is not an answer."""
+    try:
+        return _read(image, mime)
+    except Exception:
+        note_failure()
+        raise
+    else:
+        note_success()
+
+
+def _read(image: bytes, mime: str) -> dict:
     body = {
         "contents": [
             {

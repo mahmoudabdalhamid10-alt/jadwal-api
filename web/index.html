@@ -330,6 +330,16 @@
   <button type="button" class="pick" id="install" hidden>أضف الصفحة للشاشة الرئيسية</button>
 </footer>
 
+<script>
+  // This copy runs the reader in the browser, which needs a real origin for the worker.
+  // Opened from a downloaded folder it cannot start, so say that instead of failing quietly.
+  if (location.protocol === "file:") {
+    var notice = document.createElement("div");
+    notice.style.cssText = "position:fixed;inset-inline:0;top:0;z-index:9999;background:#fff6e6;border-bottom:1px solid #f2d9a8;color:#a2600a;padding:10px 14px;font:14px/1.7 'Segoe UI',Tahoma,Arial,sans-serif;direction:rtl";
+    notice.textContent = "النسخة دي بتشتغل من رابط على السيرفر. لما تفتح الملف من جهازك، برنامج القراءة في المتصفح مش بيحمّل. استخدم الرابط: https://jadwal-api.onrender.com";
+    document.addEventListener("DOMContentLoaded", function () { document.body.insertBefore(notice, document.body.firstChild); });
+  }
+</script>
 <script src="vendor/tesseract.min.js"></script>
 <script src="parse.js"></script>
 <script src="app.js"></script>

@@ -101,6 +101,8 @@
     font-size: 15px;
   }
   .spin.on { display: flex; }
+  .spin b { display: block; font-size: 15px; }
+  .spin small { display: block; color: var(--muted); font-size: 13px; line-height: 1.6; margin-top: 2px; }
   .dot {
     width: 18px; height: 18px; border-radius: 50%;
     border: 3px solid #cfd8ea; border-top-color: var(--navy);
@@ -192,7 +194,13 @@
     <button class="primary" id="pickBtn" type="button">صوّر الفاتورة أو ارفع صورتها</button>
     <p class="small" style="margin:8px 0 0;text-align:center">JPG أو PNG أو WEBP، لحد ١٢ ميجا. الصورة بتتقري وبتترمي — مش بنحفظها ولا بنخزّنها.</p>
     <div class="preview" id="preview"><img id="previewImg" alt="الفاتورة اللي هتتقرا"></div>
-    <div class="spin" id="spin"><span class="dot"></span><span id="spinText">بنقرأ الفاتورة…</span></div>
+    <div class="spin" id="spin">
+      <span class="dot"></span>
+      <span>
+        <b id="spinText">بنقرأ الفاتورة…</b>
+        <small id="spinNote">القراءة بتحصل على السيرفر. أول طلب في اليوم ممكن ياخد لحد دقيقة وهو بيصحّي الموقع، وبعدها بتبقى أسرع.</small>
+      </span>
+    </div>
     <p class="small" style="margin:16px 0 10px;border-top:1px solid var(--line);padding-top:14px">أو جرّب على واحدة من الفواتير التجريبية دي:</p>
     <div id="sampleButtons" style="display:grid;gap:8px"></div>
   </section>
@@ -303,10 +311,11 @@
     return parsed === null ? "" : parsed.toFixed(2);
   }
 
-  function setBusy(on, text) {
+  function setBusy(on, text, note) {
     state.busy = on;
     $("spin").classList.toggle("on", on);
     if (text) $("spinText").textContent = text;
+    $("spinNote").textContent = note || "القراءة بتحصل على السيرفر. أول طلب في اليوم ممكن ياخد لحد دقيقة وهو بيصحّي الموقع، وبعدها بتبقى أسرع.";
     $("sampleButtons").style.opacity = on ? "0.5" : "1";
     $("pickBtn").disabled = on;
     Array.prototype.forEach.call($("sampleButtons").querySelectorAll("button"), function (b) { b.disabled = on; });
@@ -497,6 +506,7 @@
     setBusy(true, busyText || "بنقرأ الفاتورة…");
     $("resultCard").classList.add("hidden");
     $("payCard").classList.remove("on");
+    $("spin").scrollIntoView({ behavior: "smooth", block: "center" });
     fetch("/api/extract", { method: "POST", body: form, credentials: "same-origin" })
       .then(function (response) {
         return response.json().then(function (data) { return { status: response.status, data: data }; });
