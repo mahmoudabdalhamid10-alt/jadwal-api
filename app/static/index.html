@@ -198,7 +198,7 @@
       <span class="dot"></span>
       <span>
         <b id="spinText">بنقرأ الفاتورة…</b>
-        <small id="spinNote">القراءة بتحصل على السيرفر. أول طلب في اليوم ممكن ياخد لحد دقيقة وهو بيصحّي الموقع، وبعدها بتبقى أسرع.</small>
+        <small id="spinNote">القراءة بتحصل على جهازك. أول زيارة بس بتنزّل برنامج القراءة (حوالي ٥ ميجا)، وبعدها بتبقى أسرع.</small>
       </span>
     </div>
     <p class="small" style="margin:16px 0 10px;border-top:1px solid var(--line);padding-top:14px">أو جرّب على واحدة من الفواتير التجريبية دي:</p>
@@ -317,7 +317,7 @@
     state.busy = on;
     $("spin").classList.toggle("on", on);
     if (text) $("spinText").textContent = text;
-    $("spinNote").textContent = note || "القراءة بتحصل على السيرفر. أول طلب في اليوم ممكن ياخد لحد دقيقة وهو بيصحّي الموقع، وبعدها بتبقى أسرع.";
+    $("spinNote").textContent = note || "القراءة بتحصل على جهازك. أول زيارة بس بتنزّل برنامج القراءة (حوالي ٥ ميجا)، وبعدها بتبقى أسرع.";
     $("sampleButtons").style.opacity = on ? "0.5" : "1";
     $("pickBtn").disabled = on;
     Array.prototype.forEach.call($("sampleButtons").querySelectorAll("button"), function (b) { b.disabled = on; });
@@ -485,7 +485,7 @@
   function postSample(sample) {
     var form = new FormData();
     form.append("sample", sample);
-    sendExtract(form, "بنقرأ الفاتورة التجريبية…");
+    sendExtract(form, "بنقرأ الفاتورة التجريبية على السيرفر…", "جهازك مش قادر يشغّل القارئ، فالقراءة بتحصل على السيرفر وده ممكن ياخد لحد دقيقة.");
   }
 
   // The samples go through the same reader as an upload, so they are as quick.
@@ -523,7 +523,7 @@
   function sendToServer(file) {
     var form = new FormData();
     form.append("file", file, file.name || "invoice.jpg");
-    sendExtract(form, "بنقرأ فاتورتك على السيرفر…");
+    sendExtract(form, "بنقرأ فاتورتك على السيرفر…", "جهازك مش قادر يشغّل القارئ، فالقراءة بتحصل على السيرفر وده ممكن ياخد لحد دقيقة.");
   }
 
   // Reading on his own device: no waiting for a free server with a tenth of a CPU.
@@ -583,8 +583,8 @@
     img.src = url;
   }
 
-  function sendExtract(form, busyText) {
-    setBusy(true, busyText || "بنقرأ الفاتورة…");
+  function sendExtract(form, busyText, busyNote) {
+    setBusy(true, busyText || "بنقرأ الفاتورة…", busyNote);
     $("resultCard").classList.add("hidden");
     $("payCard").classList.remove("on");
     $("spin").scrollIntoView({ behavior: "smooth", block: "center" });
