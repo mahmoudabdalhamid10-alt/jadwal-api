@@ -2,6 +2,7 @@
 
 import io
 import re
+import threading
 
 from fastapi import HTTPException
 from PIL import Image, ImageOps
@@ -13,6 +14,26 @@ from .models import Invoice, LineItem
 MAX_SIDE = 1800
 
 ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+
+def _bounded(fn, seconds: int, *args):
+    """Run one step with a wall-clock ceiling. A step that never answers is a step we drop."""
+    box: dict = {}
+
+    def run():
+        try:
+            box["value"] = fn(*args)
+        except BaseException as exc:  # noqa: BLE001 - handed back to the caller unchanged
+            box["error"] = exc
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    thread.join(seconds)
+    if thread.is_alive():
+        raise TimeoutError(f"gave up after {seconds}s")
+    if "error" in box:
+        raise box["error"]
+    return box["value"]
+
 
 FIELD_AR = {
     "vendor": "المورد",
@@ -110,7 +131,7 @@ def _from_tesseract(image: bytes) -> Invoice:
     from . import ocr  # imported here so a host without tesseract still starts
 
     try:
-        text = ocr.read_text(image)
+        text = _bounded(ocr.read_text, config.OCR_DEADLINE, image)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=503, detail="القراءة التلقائية متوقفة دلوقتي. جرّب تاني بعد شوية.") from exc
     if not text.strip():
@@ -160,7 +181,7 @@ def read(data: bytes) -> Invoice:
     image, mime = prepare(data)
     if gemini.available():
         try:
-            invoice = _from_gemini(gemini.read(image, mime))
+            invoice = _from_gemini(_bounded(gemini.read, config.GEMINI_DEADLINE, image, mime))
         except Exception:  # noqa: BLE001 - a model that is down must not take the product down
             invoice = _from_tesseract(image)
         else:
