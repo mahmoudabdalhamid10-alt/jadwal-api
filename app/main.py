@@ -164,6 +164,17 @@ def api_samples():
     return {"samples": [{"id": key, "label": label} for key, (_, label) in DEMO_INVOICES.items()]}
 
 
+@app.get("/api/samples/{sample}", tags=["product"])
+def api_sample_image(sample: str):
+    """The sample image itself, so the page can read it on the device like an upload."""
+    if sample not in DEMO_INVOICES:
+        raise HTTPException(status_code=404, detail="مفيش فاتورة تجريبية بالرقم ده.")
+    path = SAMPLES / DEMO_INVOICES[sample][0]
+    if not path.is_file():
+        raise HTTPException(status_code=503, detail="الفاتورة التجريبية مش موجودة على السيرفر.")
+    return FileResponse(path, media_type="image/png")
+
+
 @app.post("/api/extract", tags=["product"])
 def api_extract(
     request: Request,

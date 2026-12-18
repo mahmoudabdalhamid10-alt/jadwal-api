@@ -482,10 +482,23 @@
       .catch(function () {});
   }
 
-  function extractSample(sample) {
+  function postSample(sample) {
     var form = new FormData();
     form.append("sample", sample);
     sendExtract(form, "بنقرأ الفاتورة التجريبية…");
+  }
+
+  // The samples go through the same reader as an upload, so they are as quick.
+  function extractSample(sample) {
+    if (!(window.Tesseract && window.JadwalParse)) { postSample(sample); return; }
+    setBusy(true, "بنحمّل الفاتورة التجريبية…");
+    fetch("/api/samples/" + encodeURIComponent(sample), { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error("sample"); return r.blob(); })
+      .then(function (blob) {
+        previewFile(blob);
+        readInBrowser(blob, function () { postSample(sample); });
+      })
+      .catch(function () { postSample(sample); });
   }
 
   function extractFile(file) {
@@ -501,7 +514,7 @@
     }
     previewFile(file);
     if (window.Tesseract && window.JadwalParse) {
-      readInBrowser(file);
+      readInBrowser(file, function () { sendToServer(file); });
     } else {
       sendToServer(file);
     }
@@ -514,7 +527,7 @@
   }
 
   // Reading on his own device: no waiting for a free server with a tenth of a CPU.
-  function readInBrowser(file) {
+  function readInBrowser(file, onFallback) {
     var done = false;
     setBusy(true, "بنقرأ الفاتورة على جهازك…", "أول مرة بس بننزّل برنامج القراءة (حوالي ٥ ميجا)، بعدها بتبقى أسرع.");
     $("resultCard").classList.add("hidden");
@@ -529,7 +542,7 @@
         alert("مفيش كلام مقروء في الصورة. صوّرها تاني وإضاءة أحسن.");
         return;
       }
-      sendToServer(file);
+      if (onFallback) { onFallback(); } else { sendToServer(file); }
     }
 
     var guard = setTimeout(function () { fallback("slow"); }, 30000);
