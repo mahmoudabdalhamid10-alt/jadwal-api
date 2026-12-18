@@ -286,6 +286,8 @@
   </footer>
 </main>
 
+<script src="/static/vendor/tesseract.min.js"></script>
+<script src="/static/parse.js"></script>
 <script>
 (function () {
   "use strict";
@@ -360,21 +362,22 @@
   }
 
   function loadQuota() {
-    var started = Date.now();
-    var slow = setTimeout(function () {
-      setBusy(true, "بنصحّي الموقع… أول تحميل ممكن ياخد دقيقة.");
-    }, 3500);
     return fetch("/api/quota", { credentials: "same-origin" })
       .then(function (r) { return r.json(); })
       .then(function (data) {
         applyQuota(data.quota);
         applyPay(data.pay);
       })
+      .catch(function () {});
+  }
+
+  // The free instance sleeps. Wake it while he is still reading the page, not after he
+  // uploads: one cheap /health request, and the page says what is happening.
+  function warmUp() {
+    setBusy(true, "بجهز السيرفر…", "أول زيارة في اليوم بتصحّي الموقع، وده ممكن ياخد لحد دقيقة. سيب الصفحة مفتوحة.");
+    return fetch("/health", { cache: "no-store", credentials: "same-origin" })
       .catch(function () {})
-      .finally(function () {
-        clearTimeout(slow);
-        setBusy(false);
-      });
+      .finally(function () { setBusy(false); });
   }
 
   function fieldWarnings(warnings) {
@@ -493,13 +496,78 @@
       return;
     }
     if (file.size > 12 * 1024 * 1024) {
-      alert("الصورة أكبر من ١٢ ميجا. صغّرها أو صوّرها تاني وأرفعها.");
+      alert("الصورة أكبر من ١٢ ميغا. صغّرها أو صوّرها تاني وأرفعها.".replace("ميغا", "ميجا"));
       return;
     }
     previewFile(file);
+    if (window.Tesseract && window.JadwalParse) {
+      readInBrowser(file);
+    } else {
+      sendToServer(file);
+    }
+  }
+
+  function sendToServer(file) {
     var form = new FormData();
     form.append("file", file, file.name || "invoice.jpg");
-    sendExtract(form, "بنقرأ فاتورتك…");
+    sendExtract(form, "بنقرأ فاتورتك على السيرفر…");
+  }
+
+  // Reading on his own device: no waiting for a free server with a tenth of a CPU.
+  function readInBrowser(file) {
+    var done = false;
+    setBusy(true, "بنقرأ الفاتورة على جهازك…", "أول مرة بس بننزّل برنامج القراءة (حوالي ٥ ميجا)، بعدها بتبقى أسرع.");
+    $("resultCard").classList.add("hidden");
+    $("payCard").classList.remove("on");
+    $("spin").scrollIntoView({ behavior: "smooth", block: "center" });
+
+    function fallback(reason) {
+      if (done) return;
+      done = true;
+      if (reason === "empty") {
+        setBusy(false);
+        alert("مفيش كلام مقروء في الصورة. صوّرها تاني وإضاءة أحسن.");
+        return;
+      }
+      sendToServer(file);
+    }
+
+    var guard = setTimeout(function () { fallback("slow"); }, 30000);
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var canvas = document.createElement("canvas");
+      var scale = Math.min(1, 1800 / Math.max(img.width, img.height));
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      Tesseract.createWorker(["eng", "ara"], 1, {
+        workerPath: "/static/vendor/worker.min.js",
+        corePath: "/static/vendor/",
+        langPath: "/static/vendor",
+        workerBlobURL: false,
+        gzip: true
+      }).then(function (worker) {
+        return worker.recognize(canvas).then(function (res) {
+          worker.terminate();
+          if (done) return;
+          var text = (res && res.data && res.data.text) || "";
+          if (!text.trim()) { fallback("empty"); return; }
+          done = true;
+          clearTimeout(guard);
+          var invoice = window.JadwalParse.parseInvoice(text);
+          invoice.engine = "ocr";
+          invoice.warnings = (invoice.warnings || []).concat(
+            "القراءة تمت على جهازك ببرنامج نصي مش موديل ذكي، فالأرقام ممكن تحتاج مراجعة أكتر."
+          );
+          setBusy(false);
+          renderInvoice(invoice);
+        });
+      }).catch(function () { fallback("worker"); });
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); fallback("image"); };
+    img.src = url;
   }
 
   function sendExtract(form, busyText) {
@@ -616,8 +684,10 @@
     if (event.key === "Enter") redeem();
   });
 
-  loadQuota();
-  loadSamples();
+  warmUp().then(function () {
+    loadQuota();
+    loadSamples();
+  });
 })();
 </script>
 </body>

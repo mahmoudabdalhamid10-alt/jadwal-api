@@ -8,12 +8,14 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
 from . import codes, config, excel, extract, parse, quota, store
 from .models import ExcelIn, Invoice, RedeemIn, TextIn
 
-PAGE = Path(__file__).resolve().parent / "static" / "index.html"
+STATIC = Path(__file__).resolve().parent / "static"
+PAGE = STATIC / "index.html"
 SAMPLES = Path(__file__).resolve().parent.parent / "samples"
 
 # The samples are here so the page has something to read in one tap. A real photo posted to
@@ -53,6 +55,10 @@ app = FastAPI(
     version="2.0.0",
     lifespan=lifespan,
 )
+
+
+# the reader the page runs in the browser: tesseract.js and the rules ported to javascript
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 def _paywall() -> dict:
