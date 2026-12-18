@@ -3,14 +3,26 @@ name: keepalive
 # The free instance sleeps after 15 minutes without a request, and the first request after
 # that waits ~50 seconds for it to boot. This ping keeps it awake. /health does no work: it
 # does not touch tesseract, the model or the disk.
+# If GitHub ever turns this schedule off - it does that after 60 days with no activity in the
+# repo, or when the job keeps failing - open the Actions tab, pick "keepalive" and press
+# "Enable workflow". "Run workflow" there is also the one-click way to check the app by hand.
+# curl -fsS makes a non-2xx answer fail the run, so a dead site shows up as a red X.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cr# If GitHub ever turns this schedule off - it does that after 60 days with no activity in the
+# repo, or when the job keeps failing - open the Actions tab, pick "keepalive" and press
+# "Enable workflow". "Run workflow" there is also the one-click way to check the app by hand.
+# curl -fsS makes a non-2xx answer fail the run, so a dead site shows up as a red X.
+on: "*/10 * * * *"
   workflow_dispatch:
 
 jobs:
   ping:
-    runs-on: ubuntu-latest
+    runs-# If GitHub ever turns this schedule off - it does that after 60 days with no activity in the
+# repo, or when the job keeps failing - open the Actions tab, pick "keepalive" and press
+# "Enable workflow". "Run workflow" there is also the one-click way to check the app by hand.
+# curl -fsS makes a non-2xx answer fail the run, so a dead site shows up as a red X.
+on: ubuntu-latest
     steps:
       - name: Wake the instance
         run: curl -fsS --max-time 100 https://jadwal-api.onrender.com/health
