@@ -1,5 +1,6 @@
 """The endpoints."""
 
+import hashlib
 import io
 import time
 from collections import defaultdict, deque
@@ -7,7 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
@@ -59,6 +60,29 @@ app = FastAPI(
 
 # the reader the page runs in the browser: tesseract.js and the rules ported to javascript
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+def _asset_version() -> str:
+    """A short stamp of the files the page loads, so a deploy cannot be served from cache."""
+    stamp = []
+    for name in ("index.html", "parse.js", "vendor/tesseract.min.js", "vendor/worker.min.js"):
+        try:
+            info = (STATIC / name).stat()
+            stamp.append(f"{name}:{int(info.st_mtime)}:{info.st_size}")
+        except OSError:
+            stamp.append(f"{name}:0")
+    return hashlib.sha1("|".join(stamp).encode("utf-8")).hexdigest()[:8]
+
+
+ASSET_VERSION = _asset_version()
+# the page is built once, with the asset stamp in it
+PAGE_HTML = (STATIC / "index.html").read_text(encoding="utf-8").replace("__V__", ASSET_VERSION)
+# a page must never be served from cache: a deploy has to show up on an ordinary reload
+NO_CACHE = {
+    "Cache-Control": "no-cache, no-store, must-revalidate, max-age=0",
+    "Pragma": "no-cache",
+    "Expires": "0",
+}
 
 
 def _paywall() -> dict:
@@ -142,7 +166,7 @@ def _check_image(file: UploadFile, data: bytes) -> None:
 @app.get("/", include_in_schema=False)
 def index():
     """The page a person uses: pick a photo, check the fields, take the Excel file."""
-    return FileResponse(PAGE, media_type="text/html")
+    return HTMLResponse(PAGE_HTML, headers=NO_CACHE)
 
 
 @app.get("/health", tags=["health"])
