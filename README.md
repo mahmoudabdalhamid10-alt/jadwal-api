@@ -8,23 +8,22 @@ Excel and Google Sheets with the numbers already formatted.
 
 Live: https://jadwal-api.onrender.com
 
-## Paused: real invoice photos (Dec 17)
+## Real invoice photos
 
-The public page no longer accepts real invoice photos. The reader is the free tier of a
-vision model whose terms tell people not to submit sensitive or personal information and say
-inputs may be used to improve the product and be reviewed by people. An invoice is someone's
-financial and commercial data, so until the reading path is a paid, no-training endpoint, the
-only images this build will read are the three synthetic samples in `samples/`.
+`POST /api/extract` takes the photo the person uploads as a multipart `file`, and also the
+bundled samples by id (`sample=nile|samir|delta`). Both run the same reading path.
 
-- `POST /api/extract` takes `sample=nile|samir|delta` and nothing else. An uploaded file is
-  refused before it is read or sent anywhere.
-- The page says this in Arabic above the sample buttons.
-- The v1 demo endpoints are closed and answer 410: `POST /extract` (read any photo),
+**Uploads are processed in memory and not kept:** the image is read from the request, shrunk
+to 1800 px and read, and dropped when the answer goes out. It is never written to the disk,
+never logged, and never served back.
+
+- A file that is not a real image, or is a type other than JPEG, PNG or WEBP, is answered with
+  a plain Arabic sentence and never reaches the reader.
+- The cap is `MAX_UPLOAD_BYTES` (12 MB), and an image over 40 million pixels is refused too.
+- The per-address throttle counts uploads and samples alike (`RATE_PER_IP_HOUR`).
+- The v1 demo endpoints stay closed and answer 410: `POST /extract` (read any photo),
   `POST/GET/PUT/DELETE /invoices` (kept readings on the host and served them to anyone).
   `POST /extract/text` stays: it runs local rules on text, with no network call and no storage.
-
-Everything else is unchanged and waiting: the Arabic page, the Excel file, the free allowance,
-the codes and the price.
 
 ## What a customer does
 
@@ -48,7 +47,8 @@ not appear in the text it read is flagged, and so is a subtotal + VAT that does 
 total, or line items that do not add up to the subtotal. The flag is shown to the person
 before the Excel file is made, so the mistake is caught before it lands in the books.
 
-Photos are not stored. The image goes to the Gemini API for reading and that is all; the
+Photos are not stored. The image is read from the request in memory and shrunk to 1800 px;
+it goes to the Gemini API for reading and that is all. Nothing is written to the disk, and the
 only thing kept is the counter in the customer's own cookie.
 
 ## The Excel file
@@ -67,7 +67,7 @@ All sheets are RTL, money is `#,##0.00`, and the sheet fits one page wide when p
 | --- | --- | --- |
 | `GET` | `/` | the page |
 | `GET` | `/api/quota` | what this device has left, and the price |
-| `POST` | `/api/extract` | one photo in, fields out, takes one from the allowance |
+| `POST` | `/api/extract` | a photo in (`file`) or a sample by id, fields out |
 | `POST` | `/api/excel` | the fields in, an `.xlsx` out |
 | `POST` | `/api/redeem` | an activation code in, pages added |
 | `POST` | `/extract` | the open API from v1: one photo, fields, no allowance (rate limited per address) |

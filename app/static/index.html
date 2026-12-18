@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f3864">
-<title>جدول — فاتورة إلى ملف إكسل (نسخة تجريبية)</title>
-<meta name="description" content="جدول بيقرأ فاتورة أو بيان أو جدول مطبوع ويحوّله لملف إكسل. النسخة الحالية بتقرأ فواتير تجريبية بس.">
+<title>جدول — فاتورة إلى ملف إكسل</title>
+<meta name="description" content="جدول بيقرأ صورة فاتورة أو بيان أو جدول مطبوع ويحوّلها لملف إكسل. الصورة بتتقري وبتترمي، مش بنحفظها.">
 <style>
   :root {
     --navy: #1f3864;
@@ -188,14 +188,13 @@
 <main class="wrap">
 
   <section class="card" id="uploadCard">
-    <div class="warn" style="margin-bottom:14px">
-      <b>استقبال الفواتير الحقيقية موقوف مؤقتًا.</b>
-      <p style="margin:6px 0 0">إحنا مش بنحفظ أي صورة عندنا، لكن القراءة بتحصل بموديل مجاني شروطه بتسمح إن اللي بيتبعتله يتراجع أو يتستخدم في تحسين الخدمة، وفاتورتك بيانات مالية. عشان كده الموقع دلوقتي بيقرأ فواتير تجريبية بس، وهنرجّع استقبال فواتيرك أول ما نركّب مسار قراءة خاص.</p>
-    </div>
-    <p class="small" style="margin:0 0 10px">جرّب على واحدة من الفواتير التجريبية دي:</p>
-    <div id="sampleButtons" style="display:grid;gap:8px"></div>
-    <div class="preview" id="preview"><img id="previewImg" alt="الفاتورة التجريبية"></div>
+    <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
+    <button class="primary" id="pickBtn" type="button">صوّر الفاتورة أو ارفع صورتها</button>
+    <p class="small" style="margin:8px 0 0;text-align:center">JPG أو PNG أو WEBP، لحد ١٢ ميجا. الصورة بتتقري وبتترمي — مش بنحفظها ولا بنخزّنها.</p>
+    <div class="preview" id="preview"><img id="previewImg" alt="الفاتورة اللي هتتقرا"></div>
     <div class="spin" id="spin"><span class="dot"></span><span id="spinText">بنقرأ الفاتورة…</span></div>
+    <p class="small" style="margin:16px 0 10px;border-top:1px solid var(--line);padding-top:14px">أو جرّب على واحدة من الفواتير التجريبية دي:</p>
+    <div id="sampleButtons" style="display:grid;gap:8px"></div>
   </section>
 
   <section class="card hidden" id="resultCard">
@@ -274,7 +273,7 @@
   </section>
 
   <footer>
-    <p>جدول — قراءة الفواتير وتحويلها لإكسل. مفيش صور بتتحفظ عندنا، وبنقرأ الفواتير التجريبية بس دلوقتي.</p>
+    <p>جدول — قراءة الفواتير وتحويلها لإكسل. الصورة بتتقري وبتترمي: مفيش صور بتتحفظ عندنا.</p>
     <p><a id="waLink" href="#" target="_blank" rel="noopener">كلّمنا على واتساب</a></p>
   </footer>
 </main>
@@ -309,7 +308,16 @@
     $("spin").classList.toggle("on", on);
     if (text) $("spinText").textContent = text;
     $("sampleButtons").style.opacity = on ? "0.5" : "1";
+    $("pickBtn").disabled = on;
     Array.prototype.forEach.call($("sampleButtons").querySelectorAll("button"), function (b) { b.disabled = on; });
+  }
+
+  function previewFile(file) {
+    var box = $("preview");
+    var img = $("previewImg");
+    if (!file) { box.style.display = "none"; img.removeAttribute("src"); return; }
+    img.src = URL.createObjectURL(file);
+    box.style.display = "block";
   }
 
   function showPaywall() {
@@ -465,7 +473,28 @@
   function extractSample(sample) {
     var form = new FormData();
     form.append("sample", sample);
-    setBusy(true, "بنقرأ الفاتورة…");
+    sendExtract(form, "بنقرأ الفاتورة التجريبية…");
+  }
+
+  function extractFile(file) {
+    if (!file) return;
+    var type = (file.type || "").toLowerCase();
+    if (type && ["image/jpeg", "image/png", "image/webp"].indexOf(type) < 0) {
+      alert("الملف ده مش صورة. ارفع صورة JPG أو PNG أو WEBP.");
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      alert("الصورة أكبر من ١٢ ميجا. صغّرها أو صوّرها تاني وأرفعها.");
+      return;
+    }
+    previewFile(file);
+    var form = new FormData();
+    form.append("file", file, file.name || "invoice.jpg");
+    sendExtract(form, "بنقرأ فاتورتك…");
+  }
+
+  function sendExtract(form, busyText) {
+    setBusy(true, busyText || "بنقرأ الفاتورة…");
     $("resultCard").classList.add("hidden");
     $("payCard").classList.remove("on");
     fetch("/api/extract", { method: "POST", body: form, credentials: "same-origin" })
@@ -557,10 +586,16 @@
       });
   }
 
+  $("pickBtn").addEventListener("click", function () { $("fileInput").click(); });
+  $("fileInput").addEventListener("change", function () {
+    var file = this.files && this.files[0];
+    this.value = "";
+    extractFile(file);
+  });
   $("downloadBtn").addEventListener("click", download);
   $("againBtn").addEventListener("click", function () {
     $("resultCard").classList.add("hidden");
-    $("preview").style.display = "none";
+    previewFile(null);
     $("uploadCard").scrollIntoView({ behavior: "smooth", block: "start" });
   });
   $("addRow").addEventListener("click", function () {

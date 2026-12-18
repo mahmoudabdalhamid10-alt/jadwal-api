@@ -1,7 +1,7 @@
 """The product endpoints, with the reader replaced by a fixed answer.
 
-Real photos are closed in this build: the only images it will read are the synthetic
-samples that ship with the repo, so every test here asks for a sample by name.
+Both entry points are covered: a bundled sample asked for by id, and a photo the person
+uploads. The reader itself is replaced, so nothing here depends on tesseract or the model.
 """
 
 import io
@@ -40,13 +40,14 @@ def test_health(client):
     assert client.get("/health").json()["status"] == "ok"
 
 
-def test_page_is_arabic_rtl_and_says_photos_are_paused(client):
+def test_page_is_arabic_rtl_and_takes_a_photo(client):
     page = client.get("/")
     assert page.status_code == 200
     assert 'dir="rtl"' in page.text
     assert "جدول" in page.text
-    assert "استقبال الفواتير الحقيقية موقوف" in page.text
-    assert 'type="file"' not in page.text
+    assert 'type="file"' in page.text
+    # it says the photo is read and not kept
+    assert "مش بنحفظها" in page.text
 
 
 def test_samples_are_listed(client):
@@ -63,14 +64,61 @@ def test_a_sample_is_read_and_returns_fields(client):
     assert len(body["invoice"]["line_items"]) == 2
 
 
-def test_a_real_photo_is_refused(client):
-    photo = io.BytesIO()
+def image_bytes(fmt: str = "PNG", size: tuple[int, int] = (600, 800)) -> bytes:
     from PIL import Image
 
-    Image.new("RGB", (600, 800), "white").save(photo, "PNG")
-    response = client.post("/api/extract", files={"file": ("mine.png", photo.getvalue(), "image/png")})
-    assert response.status_code in (400, 422)
-    assert "التجريبية" in response.text
+    buffer = io.BytesIO()
+    Image.new("RGB", size, "white").save(buffer, fmt)
+    return buffer.getvalue()
+
+
+def test_an_uploaded_photo_is_read(client):
+    response = client.post("/api/extract", files={"file": ("mine.png", image_bytes(), "image/png")})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["invoice"]["vendor"] == "شركة النيل للأقمشة"
+    assert body["invoice"]["total"] == 1368.0
+    assert body["quota"]["free_total"] == 5
+    assert body["pay"]["vodafone"]
+
+
+def test_a_jpeg_upload_is_read(client):
+    response = client.post("/api/extract", files={"file": ("photo.jpg", image_bytes("JPEG"), "image/jpeg")})
+    assert response.status_code == 200
+
+
+def test_a_file_that_is_not_an_image_is_refused(client):
+    response = client.post("/api/extract", files={"file": ("notes.txt", b"not a photo", "text/plain")})
+    assert response.status_code == 400
+    assert "مش صورة" in response.json()["detail"]
+
+
+def test_a_file_that_only_claims_to_be_an_image_is_refused(client):
+    response = client.post("/api/extract", files={"file": ("fake.png", b"%PDF-1.4 nope", "image/png")})
+    assert response.status_code == 400
+    assert "مش صورة سليمة" in response.json()["detail"]
+
+
+def test_an_upload_over_the_size_cap_is_refused(client, monkeypatch):
+    monkeypatch.setattr(main.config, "MAX_UPLOAD_BYTES", 2000)
+    response = client.post("/api/extract", files={"file": ("big.png", image_bytes(), "image/png")})
+    assert response.status_code == 413
+    assert "أكبر من" in response.json()["detail"]
+
+
+def test_no_photo_at_all_gets_a_plain_answer(client):
+    response = client.post("/api/extract")
+    assert response.status_code == 400
+    assert "مفيش صورة" in response.json()["detail"]
+
+
+def test_the_throttle_still_counts_uploads(client, monkeypatch):
+    monkeypatch.setattr(main.config, "RATE_PER_IP_HOUR", 1)
+    main._recent.clear()
+    first = client.post("/api/extract", files={"file": ("a.png", image_bytes(), "image/png")})
+    second = client.post("/api/extract", files={"file": ("b.png", image_bytes(), "image/png")})
+    assert first.status_code == 200
+    assert second.status_code == 429
 
 
 def test_an_unknown_sample_is_refused(client):

@@ -1,12 +1,14 @@
 """The endpoints."""
 
+import io
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Form, HTTPException, Request, Response
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from PIL import Image
 
 from . import codes, config, excel, extract, parse, quota, store
 from .models import ExcelIn, Invoice, RedeemIn, TextIn
@@ -14,14 +16,20 @@ from .models import ExcelIn, Invoice, RedeemIn, TextIn
 PAGE = Path(__file__).resolve().parent / "static" / "index.html"
 SAMPLES = Path(__file__).resolve().parent.parent / "samples"
 
-# Real photos are paused. The free tier of the reading model may review what it is sent,
-# and an invoice is someone's financial data, so the only images this build reads are the
-# synthetic ones that ship with the repo.
+# The samples are here so the page has something to read in one tap. A real photo posted to
+# /api/extract runs the same pipeline and is never written to the disk: it is read from the
+# request into memory, shrunk, read, and dropped when the answer goes out.
 DEMO_INVOICES = {
     "nile": ("invoice_nile_textiles.png", "فاتورة تجريبية — عربي"),
     "samir": ("invoice_samir_trading.png", "فاتورة تجريبية — عربي ٢"),
     "delta": ("receipt_delta_supplies.png", "إيصال تجريبي — إنجليزي"),
 }
+
+# what an upload may be, checked before the reader sees it
+UPLOAD_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
+UPLOAD_FORMATS = {"JPEG", "PNG", "WEBP"}
+# a 12 megapixel phone photo is 40 million pixels; anything past this is not a photo of an invoice
+MAX_PIXELS = 40_000_000
 
 GONE = {
     "error": "gone",
@@ -85,6 +93,46 @@ def _throttle(request: Request) -> None:
     window.append(now)
 
 
+def _read_upload(file: UploadFile) -> bytes:
+    """Take the photo into memory, with a hard ceiling. Nothing is written to the disk."""
+    limit = config.MAX_UPLOAD_BYTES
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = file.file.read(256 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            raise HTTPException(
+                status_code=413,
+                detail=f"الصورة أكبر من {limit // (1024 * 1024)} ميجا. صغّرها أو صوّرها تاني وأرفعها.",
+            )
+        chunks.append(chunk)
+    data = b"".join(chunks)
+    if not data:
+        raise HTTPException(status_code=400, detail="الملف فاضي. اختار صورة الفاتورة تاني.")
+    return data
+
+
+def _check_image(file: UploadFile, data: bytes) -> None:
+    """A real image of a type we read. Anything else gets a plain sentence, not a crash."""
+    declared = (file.content_type or "").split(";")[0].strip().lower()
+    if declared and declared not in UPLOAD_TYPES:
+        raise HTTPException(status_code=400, detail="الملف ده مش صورة. ارفع صورة JPG أو PNG أو WEBP.")
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image.verify()
+            kind = image.format
+            width, height = image.size
+    except Exception as exc:  # noqa: BLE001 - every way this fails is the same answer to the person
+        raise HTTPException(status_code=400, detail="الملف مش صورة سليمة. ارفع صورة JPG أو PNG أو WEBP.") from exc
+    if kind not in UPLOAD_FORMATS:
+        raise HTTPException(status_code=400, detail="نوع الصورة مش مدعوم. ارفع صورة JPG أو PNG أو WEBP.")
+    if width * height > MAX_PIXELS:
+        raise HTTPException(status_code=400, detail="أبعاد الصورة كبيرة أوي. صغّرها أو صوّرها تاني.")
+
+
 @app.get("/", include_in_schema=False)
 def index():
     """The page a person uses: pick a photo, check the fields, take the Excel file."""
@@ -106,24 +154,41 @@ def api_quota(request: Request, response: Response):
 
 @app.get("/api/samples", tags=["product"])
 def api_samples():
-    """The synthetic invoices this build will read. Nothing else is accepted."""
+    """The synthetic invoices that ship with the repo, for trying the page in one tap."""
     return {"samples": [{"id": key, "label": label} for key, (_, label) in DEMO_INVOICES.items()]}
 
 
 @app.post("/api/extract", tags=["product"])
-def api_extract(request: Request, response: Response, sample: str | None = Form(None)):
-    """Read one of the bundled sample invoices. Real photos are refused on purpose."""
-    if sample not in DEMO_INVOICES:
-        # a photo posted here is refused before it is read or sent anywhere
+def api_extract(
+    request: Request,
+    response: Response,
+    sample: str | None = Form(None),
+    file: UploadFile | None = File(None),
+):
+    """Read one photo: a bundled sample by id, or the photo the person just uploaded.
+
+    Both go through the same reading path: the image is shrunk to 1800 px, read by the
+    vision model when a key is set and by tesseract plus the rules when it is not, and the
+    numbers it reports are checked against the text that was read.
+    """
+    if sample is not None and sample not in DEMO_INVOICES:
+        raise HTTPException(status_code=400, detail="مفيش فاتورة تجريبية بالرقم ده. اختار واحدة من اللي في الصفحة.")
+    if sample is None and file is None:
         raise HTTPException(
             status_code=400,
-            detail="بنقرأ الفواتير التجريبية بس دلوقتي. الفواتير الحقيقية موقوفة مؤقتًا.",
+            detail="مفيش صورة وصلت. ارفع صورة الفاتورة، أو جرّب واحدة من الفواتير التجريبية.",
         )
     _throttle(request)
-    path = SAMPLES / DEMO_INVOICES[sample][0]
-    if not path.is_file():
-        raise HTTPException(status_code=503, detail="الفاتورة التجريبية مش موجودة على السيرفر. جرّب تاني بعد شوية.")
-    data = path.read_bytes()
+
+    if sample is not None:
+        path = SAMPLES / DEMO_INVOICES[sample][0]
+        if not path.is_file():
+            raise HTTPException(status_code=503, detail="الفاتورة التجريبية مش موجودة على السيرفر. جرّب تاني بعد شوية.")
+        data = path.read_bytes()
+    else:
+        data = _read_upload(file)
+        _check_image(file, data)
+
     invoice = extract.read(data)
     state = _state(request)
     _remember(response, state)
