@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f3864">
 <title>جدول — فاتورة إلى ملف إكسل</title>
-<meta name="description" content="جدول بيقرأ صورة فاتورة أو بيان أو جدول مطبوع ويحوّلها لملف إكسل. الصورة بتتقري وبتترمي، مش بنحفظها.">
+<meta name="description" content="جدول بيقرأ صورة فاتورة أو بيان أو جدول مطبوع ويحوّلها لملف إكسل. صور الفواتير بتتقري على جهازك ومش بتتبعت للسيرفر.">
 <style>
   :root {
     --navy: #1f3864;
@@ -191,8 +191,8 @@
 
   <section class="card" id="uploadCard">
     <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
-    <button class="primary" id="pickBtn" type="button">صوّر الفاتورة أو ارفع صورتها</button>
-    <p class="small" style="margin:8px 0 0;text-align:center">JPG أو PNG أو WEBP، لحد ١٢ ميجا. الصورة بتتقري وبتترمي — مش بنحفظها ولا بنخزّنها.</p>
+    <button class="primary" id="pickBtn" type="button">صوّر الفاتورة أو اختار صورتها</button>
+    <p class="small" style="margin:8px 0 0;text-align:center">JPG أو PNG أو WEBP، لحد ١٢ ميجا. الصورة بتتقري على جهازك ومش بتتبعت للسيرفر، حتى لو القراءة فشلت. لما تنزّل ملف إكسل، النص والبيانات بيتبعتوا للسيرفر عشان يعمل الملف.</p>
     <div class="preview" id="preview"><img id="previewImg" alt="الفاتورة اللي هتتقرا"></div>
     <div class="spin" id="spin">
       <span class="dot"></span>
@@ -201,7 +201,7 @@
         <small id="spinNote">القراءة بتحصل على جهازك. أول زيارة بس بتنزّل برنامج القراءة (حوالي ٥ ميجا)، وبعدها بتبقى أسرع.</small>
       </span>
     </div>
-    <p class="small" style="margin:16px 0 10px;border-top:1px solid var(--line);padding-top:14px">أو جرّب على واحدة من الفواتير التجريبية دي:</p>
+    <p class="small" style="margin:16px 0 10px;border-top:1px solid var(--line);padding-top:14px">أو جرّب فاتورة من الأمثلة دي. لو القراءة على جهازك فشلت، المثال التجريبي بس ممكن يتقري على السيرفر:</p>
     <div id="sampleButtons" style="display:grid;gap:8px"></div>
   </section>
 
@@ -281,7 +281,7 @@
   </section>
 
   <footer>
-    <p>جدول — قراءة الفواتير وتحويلها لإكسل. الصورة بتتقري وبتترمي: مفيش صور بتتحفظ عندنا.</p>
+    <p>جدول — قراءة الفواتير وتحويلها لإكسل. صورك بتتقري على جهازك. القراءة على السيرفر للأمثلة التجريبية بس.</p>
     <p><a id="waLink" href="#" target="_blank" rel="noopener">كلّمنا على واتساب</a></p>
   </footer>
 </main>
@@ -513,17 +513,17 @@
       return;
     }
     previewFile(file);
+    $("resultCard").classList.add("hidden");
     if (window.Tesseract && window.JadwalParse) {
-      readInBrowser(file, function () { sendToServer(file); });
+      readInBrowser(file, localReadFailed);
     } else {
-      sendToServer(file);
+      localReadFailed();
     }
   }
 
-  function sendToServer(file) {
-    var form = new FormData();
-    form.append("file", file, file.name || "invoice.jpg");
-    sendExtract(form, "بنقرأ فاتورتك على السيرفر…", "جهازك مش قادر يشغّل القارئ، فالقراءة بتحصل على السيرفر وده ممكن ياخد لحد دقيقة.");
+  function localReadFailed() {
+    setBusy(false);
+    alert("معرفناش نقرأ الصورة على جهازك، والصورة ما اتبعتتش للسيرفر. جرّب صورة أوضح أو متصفح أحدث، أو جرّب فاتورة من الأمثلة.");
   }
 
   // Reading on his own device: no waiting for a free server with a tenth of a CPU.
@@ -542,7 +542,7 @@
         alert("مفيش كلام مقروء في الصورة. صوّرها تاني وإضاءة أحسن.");
         return;
       }
-      if (onFallback) { onFallback(); } else { sendToServer(file); }
+      onFallback();
     }
 
     var guard = setTimeout(function () { fallback("slow"); }, 30000);
