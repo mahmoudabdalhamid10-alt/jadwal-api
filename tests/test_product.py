@@ -1,7 +1,6 @@
 """The product endpoints, with the reader replaced by a fixed answer.
 
-Both entry points are covered: a bundled sample asked for by id, and a photo the person
-uploads. The reader itself is replaced, so nothing here depends on tesseract or the model.
+The reader is replaced, so nothing here depends on Tesseract or the model.
 """
 
 import io
@@ -47,7 +46,7 @@ def test_page_is_arabic_rtl_and_takes_a_photo(client):
     assert "جدول" in page.text
     assert 'type="file"' in page.text
     # it says the photo is read and not kept
-    assert "مش بنحفظها" in page.text
+    assert "مش بتتبعت للسيرفر، حتى لو القراءة فشلت" in page.text
 
 
 def test_samples_are_listed(client):
@@ -72,53 +71,32 @@ def image_bytes(fmt: str = "PNG", size: tuple[int, int] = (600, 800)) -> bytes:
     return buffer.getvalue()
 
 
-def test_an_uploaded_photo_is_read(client):
-    response = client.post("/api/extract", files={"file": ("mine.png", image_bytes(), "image/png")})
-    assert response.status_code == 200
-    body = response.json()
-    assert body["invoice"]["vendor"] == "شركة النيل للأقمشة"
-    assert body["invoice"]["total"] == 1368.0
-    assert body["quota"]["free_total"] == 5
-    assert body["pay"]["vodafone"]
+def test_uploaded_photo_is_rejected_without_calling_any_reader(monkeypatch):
+    def unexpected(*args, **kwargs):
+        pytest.fail("An uploaded photo reached server OCR")
+
+    monkeypatch.setattr(main.extract, "read", unexpected)
+    with TestClient(main.app) as client:
+        for data in ({}, {"sample": "nile"}):
+            response = client.post("/api/extract", data=data, files={"file": ("fake.png", image_bytes(), "image/png")})
+            assert response.status_code == 400
+            assert "السيرفر بيقبل الفواتير التجريبية فقط" in response.json()["detail"]
 
 
-def test_a_jpeg_upload_is_read(client):
-    response = client.post("/api/extract", files={"file": ("photo.jpg", image_bytes("JPEG"), "image/jpeg")})
-    assert response.status_code == 200
-
-
-def test_a_file_that_is_not_an_image_is_refused(client):
-    response = client.post("/api/extract", files={"file": ("notes.txt", b"not a photo", "text/plain")})
-    assert response.status_code == 400
-    assert "مش صورة" in response.json()["detail"]
-
-
-def test_a_file_that_only_claims_to_be_an_image_is_refused(client):
-    response = client.post("/api/extract", files={"file": ("fake.png", b"%PDF-1.4 nope", "image/png")})
-    assert response.status_code == 400
-    assert "مش صورة سليمة" in response.json()["detail"]
-
-
-def test_an_upload_over_the_size_cap_is_refused(client, monkeypatch):
-    monkeypatch.setattr(main.config, "MAX_UPLOAD_BYTES", 2000)
-    response = client.post("/api/extract", files={"file": ("big.png", image_bytes(), "image/png")})
-    assert response.status_code == 413
-    assert "أكبر من" in response.json()["detail"]
-
-
-def test_no_photo_at_all_gets_a_plain_answer(client):
+def test_no_sample_gets_a_plain_answer(client):
     response = client.post("/api/extract")
     assert response.status_code == 400
-    assert "مفيش صورة" in response.json()["detail"]
+    assert "اختار واحدة" in response.json()["detail"]
 
 
-def test_the_throttle_still_counts_uploads(client, monkeypatch):
+def test_throttle_still_counts_samples(client, monkeypatch):
     monkeypatch.setattr(main.config, "RATE_PER_IP_HOUR", 1)
     main._recent.clear()
-    first = client.post("/api/extract", files={"file": ("a.png", image_bytes(), "image/png")})
-    second = client.post("/api/extract", files={"file": ("b.png", image_bytes(), "image/png")})
-    assert first.status_code == 200
-    assert second.status_code == 429
+    try:
+        assert client.post("/api/extract", data={"sample": "nile"}).status_code == 200
+        assert client.post("/api/extract", data={"sample": "nile"}).status_code == 429
+    finally:
+        main._recent.clear()
 
 
 def test_an_unknown_sample_is_refused(client):
