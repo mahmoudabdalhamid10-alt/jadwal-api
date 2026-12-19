@@ -37,19 +37,9 @@ Instapay transfer, then a code is sent on WhatsApp. There is no card gateway.
 
 ## How the reading works
 
-Two engines, in order:
+Personal invoice photos are processed on the device by Tesseract.js. An error or timeout does not upload the photo. The server accepts only the bundled synthetic examples for image extraction. These examples can fall back to server OCR with Tesseract or Gemini when a key is configured. Review all extracted values before exporting.
 
-- **Gemini vision** (`GEMINI_MODEL`, default `gemini-3.5-flash`) reads the photo and returns the fields as JSON, together with a full transcription of the page.
-- **Tesseract + the rules in `app/parse.py`** is the fallback: when no key is set, or when the model fails. Its answers are marked `engine: "ocr"` and the page warns that the numbers need a closer look.
-
-Every number the model reports is then checked against the transcription: a total that does
-not appear in the text it read is flagged, and so is a subtotal + VAT that does not equal the
-total, or line items that do not add up to the subtotal. The flag is shown to the person
-before the Excel file is made, so the mistake is caught before it lands in the books.
-
-Photos are not stored. The image is read from the request in memory and shrunk to 1800 px;
-it goes to the Gemini API for reading and that is all. Nothing is written to the disk, and the
-only thing kept is the counter in the customer's own cookie.
+When you choose to download the Excel file, the recognized text and reviewed fields, but not the image, are sent to the Jadwal server to generate the workbook.
 
 ## The Excel file
 
@@ -67,12 +57,12 @@ All sheets are RTL, money is `#,##0.00`, and the sheet fits one page wide when p
 | --- | --- | --- |
 | `GET` | `/` | the page |
 | `GET` | `/api/quota` | what this device has left, and the price |
-| `POST` | `/api/extract` | a photo in (`file`) or a sample by id, fields out |
+| `POST` | `/api/extract` | bundled synthetic sample by id, fields out; uploaded files rejected |
 | `POST` | `/api/excel` | the fields in, an `.xlsx` out |
 | `POST` | `/api/redeem` | an activation code in, pages added |
-| `POST` | `/extract` | the open API from v1: one photo, fields, no allowance (rate limited per address) |
+| `POST` | `/extract` | legacy image endpoint (closed) |
 | `POST` | `/extract/text` | the rules on text you already have (this is what the tests use) |
-| `POST/GET/PUT/DELETE` | `/invoices…` | the v1 store: read a photo, keep the result, edit, delete |
+| `POST/GET/PUT/DELETE` | `/invoices…` | legacy store endpoints (closed) |
 | `GET` | `/health` | `{"status": "ok", "engine": "gemini"}` |
 | `GET` | `/docs` | the generated API page |
 
@@ -80,7 +70,7 @@ All sheets are RTL, money is `#,##0.00`, and the sheet fits one page wide when p
 
 | Variable | Default | What it is |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | empty | the vision reader; without it the app falls back to Tesseract |
+| `GEMINI_API_KEY` | empty | optional vision reader for bundled synthetic samples only |
 | `GEMINI_MODEL` | `gemini-3.5-flash` | which model reads the photo |
 | `FREE_LIMIT` | `5` | free invoices per device |
 | `PRICE_PER_PAGE` / `BULK_PAGES` / `BULK_PRICE` | `10` / `100` / `800` | what the page shows |
